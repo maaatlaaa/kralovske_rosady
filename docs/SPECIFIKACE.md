@@ -1,4 +1,4 @@
-Stav: doplněno v Claude session s Matoušem (2026-11-28), popisuje `staging` v commitu `2311b24`
+Stav: doplněno v Claude session s Matoušem (2026-11-28), popisuje `staging` v commitu `2311b24`; zkontrolováno proti kódu 2026-11-28 (`c67e028`, kód beze změny)
 
 # kralovske_rosady: specifikace (zadání)
 
@@ -141,11 +141,13 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 
 - Kód místnosti se v cestě porovnává bez ohledu na velikost písmen.
 - Jméno se ořízne a vnitřní mezery se sloučí. Musí mít 1–20 znaků. [KR-016] navíc odstraní řídicí a neviditelné znaky (Unicode Cc a Cf).
+- **Známá chyba:** `POST /api/mistnosti` vytvoří místnost v paměti dřív, než ověří jméno. Se jménem z mezer vrátí 400, ale prázdná místnost zůstane do restartu a kdo se do ní připojí, stane se zakladatelem [spuštěno 2026-11-28]. Opraví [KR-024]: neplatné jméno místnost nevytvoří.
 
 ### 4.3 WebSocket `/ws/{kod}?token=<token>` [kód `soket`, `proved`]
 **Připojení:**
 - Neznámá místnost nebo cizí token: server pošle `{"typ": "neplatne", "zprava": …}` a zavře spojení [test `test_cizi_token_neprojde`]. Web hru zapomene a vrátí se na úvod.
 - Platný token: spojení se přidá k hráči (víc zařízení najednou jde) a všem se rozešle stav.
+- **Známá chyba:** token s jiným než ASCII znakem (`?token=č`) shodí obsluhu spojení, protože `secrets.compare_digest` vyhodí `TypeError` [spuštěno 2026-11-28]. Po [KR-011] dostane stejnou odpověď jako cizí token.
 
 **Zprávy serveru:**
 | `typ` | Obsah | Kdy |
@@ -209,7 +211,8 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 - **Objem:** jednotky současně rozehraných her. Stav je v paměti procesu, proto běží jeden proces uvicornu (žádné workery navíc).
 - **Limity** [KR-016] (BEZPECNOST §15, návrh hodnot):
   - zpráva WebSocketu nejvýš 4096 bajtů, delší dostane `chyba`,
-  - nejvýš 50 místností najednou, další založení vrátí 503 „Na serveru je moc rozehraných her, zkus to později.“.
+  - nejvýš 50 místností najednou, další založení vrátí 503 „Na serveru je moc rozehraných her, zkus to později.“,
+  - před kontrolou limitu se smažou místnosti, které se 14 dní nezměnily (dnes jen při startu, scénář 9). Jinak by dohrané hry, které se nemažou, limit po čase zaplnily (návrh).
 - **Logy** [KR-015] (BEZPECNOST §10, NALEZY N-012):
   - log neobsahuje tokeny, návratové klíče, IP adresy ani jména hráčů,
   - dnes uvicorn loguje `IP - "WebSocket /ws/KOD?token=…"` [spuštěno: uvicorn 0.55.0, `websockets_impl.py`], proto se jeho přístupový log vypne a aplikace loguje jen kód místnosti a událost.
@@ -230,7 +233,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 **Každý úkol:** `run-tests` projde a má testy podle sloupce „Kdo a kdy“ v tabulce 4.3. U nové akce to je povolený případ a každé odmítnutí.
 
 **M1 je hotový, když:**
-1. úkoly M1 jsou v `main`: KR-013, KR-011, KR-014 až KR-022, KR-008, KR-002, KR-005,
+1. úkoly M1 jsou v `main`: KR-011, KR-024, KR-013, KR-014 až KR-022, KR-025, KR-008, KR-002, KR-005,
 2. trvalá instance běží podle wiki a `GET /health` vrací `{"ok": true}`,
 3. Matouš odehrál 2–3 partie na aspoň dvou zařízeních a prošel ruční checklist ([wiki/testovani.md](wiki/testovani.md)),
 4. v logu kontejneru není token ani IP (`docker logs kralovske-rosady | grep -c token=` vrací 0).

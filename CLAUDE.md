@@ -52,4 +52,4 @@ Moduly, jejich API a kam patří nový kód: [docs/ARCHITEKTURA.md](docs/ARCHITE
 - Texty pro hráče tykají (brief, oddíl Tón).
 - Úkoly orchestrátoru `KR-xxx`, commit k úkolu začíná jeho ID (`KR-014: …`). Starší commity mají `T-xxx`.
 - Změna chování popsaného ve SPECIFIKACE nebo README se v dokumentaci opraví ve stejné změně.
-- Pravidla hry jsou v `README.md` (oddíl Pravidla) a v `rosady/engine.py`. Jejich změna vyžaduje rozhodnutí Matouše a test v `tests/`.
+- Pravidla hry jsou v `README.md` (oddíl Pravidla) a v `rosady/engine.py`, hlídají je `tests/test_engine.py` a `tests/test_nejednoznacna_pravidla.py`. Jinde se nepřepisují, jen odkazují. Jejich změna vyžaduje rozhodnutí Matouše a test v `tests/`.

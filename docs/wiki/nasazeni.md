@@ -18,6 +18,7 @@ ssh server
 cd /srv/projects/kralovske_rosady
 sudo -n -u matous -H git pull --ff-only          # main
 grep -n 127.0.0.1:8000 docker-compose.yml         # musí najít řádek
+mkdir -p data                                     # jinak ji Docker založí jako root
 docker compose up -d --build                      # obrázky se připraví při sestavení
 curl -s http://127.0.0.1:8000/health              # {"ok":true}
 sudo tailscale serve --bg --http=8000 http://127.0.0.1:8000

@@ -58,22 +58,13 @@ Při prvním spuštění se z obrázků v `zdroje/obrazky/karty_podklady` a z po
 - Repozitář je soukromý a **záměrně bez licence**: jde o digitální verzi vydané hry pod jejím názvem a s jejími pravidly. Zveřejnění repa, hry nebo grafiky je samostatné rozhodnutí Matouše.
 - Písma webu Grenze Gotisch a Alegreya mají licenci SIL OFL (`web/fonty/OFL-*.txt`).
 - Ilustrace v `zdroje/obrazky/karty_podklady/`, obrázky v `zdroje/obrazky/karty/` a obrázky s motivem obálky (`main_cz*`, `pozadi_*`) **nemají doloženou licenci**. Smí se používat jen pro soukromé hraní v tailnetu. Pozadí s motivem obálky se z webu odstraní (úkol KR-013) a nová grafika vznikne s doloženou licencí (milník M2).
-- Font `zdroje/fonty/Canterbury.ttf` nemá doloženou licenci. Používá ho jen starý `generovani_karet.py`, web ne.
-- Nové ilustrace se generují jen modely s licencí Apache 2.0 (`POVOLENE_MODELY` v `generovani_ilustraci.py`).
+- Font `zdroje/fonty/Canterbury.ttf` nemá doloženou licenci. Používá ho jen starý `generovani_karet.py`, web ne. Dnes se ale kopíruje do Docker obrazu, vyřadí ho KR-025 (ze zdrojů se nemaže).
+- Návrhy ilustrací v `zdroje/obrazky/navrhy/` (ChatGPT, Bing) mají licenci zatím nerozhodnutou (KR-003). Do rozhodnutí platí totéž co pro ilustrace výše.
+- Nové ilustrace se generují lokálně jen modely s licencí Apache 2.0 (`POVOLENE_MODELY` v `generovani_ilustraci.py`, výstupy a log v `ilustrace_navrhy/`).
 
 ## Struktura
 
-| Cesta | Co obsahuje |
-|---|---|
-| `rosady/karty.py` | definice karet, hodnoty a popisy schopností |
-| `rosady/engine.py` | pravidla hry – bez jakéhokoli vstupu/výstupu, dá se testovat |
-| `rosady/server.py` | FastAPI server, místnosti, WebSockety, ukládání do `data/` |
-| `rosady/obrazky.py` | zmenšení obrázků karet pro web |
-| `web/` | webové rozhraní (čisté HTML/CSS/JS, bez sestavování) |
-| `tests/` | testy pravidel a serveru |
-| `web/fonty/` | písma Grenze Gotisch a Alegreya (licence OFL, plná čeština) |
-| `generovani_karet.py` | skript, který vygeneroval původní obrázky karet (`zdroje/obrazky/karty`) |
-| `puvodni_pygame/` | původní verze s pygame a ovládáním přes terminál |
+Co je kde: [CLAUDE.md](CLAUDE.md) (oddíl Struktura). Moduly, jejich API a kam patří nový kód: [docs/ARCHITEKTURA.md](docs/ARCHITEKTURA.md).
 
 ## Vzhled karet
 
@@ -112,7 +103,9 @@ Pravidla jsou naprogramovaná podle originálu (zdroj: [recenze a pravidla na Ge
 - Vyložené karty jdou na konci kola na odhazovací balíček, který se zamíchá, až dojde dobírací.
 - Pořadí hráčů plynule pokračuje i přes konec kola.
 
-Co originální pravidla neříkají jednoznačně (snadno se upraví v `rosady/engine.py`):
+Pravidla jsou naprogramovaná v `rosady/engine.py` a hlídají je testy `tests/test_engine.py` a `tests/test_nejednoznacna_pravidla.py`. Změna pravidel je rozhodnutí Matouše (brief, Tabu).
+
+Co originální pravidla neříkají jednoznačně (rozhodnuto v kódu, každý bod má test v `tests/test_nejednoznacna_pravidla.py`):
 
 - Mág a Čarodějnice posuzují hodnoty už se započtenými bonusy (specialisté 12, Romeo 15, Paleček, Dvojník).
   Po jejich zásahu se Paleček, Poustevník, Romeo a Dvojník přepočítají jen ze zbylých karet a teprve pak

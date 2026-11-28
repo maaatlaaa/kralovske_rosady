@@ -19,7 +19,7 @@ Závislosti jdou jedním směrem: `server` → (`mistnosti`, `uloziste`) → `en
 |---|---|---|---|---|
 | `rosady/karty.py` | definice karet, kategorií, barev hráčů a konstant hry | `KARTY`, `KATEGORIE`, `SPECIALISTE`, `BARVY_HRACU`, `MIN_HRACU`, `MAX_HRACU`, `POCET_KOL`, `BONUS_SPECIALISTY`, `novy_balicek(rng)`, `nove_cilove_karty(rng)`, `katalog()` | konstanty v kódu | – |
 | `rosady/engine.py` | pravidla hry, **bez vstupu a výstupu** | `Hra(jmena, rng=None)`; akce `vyloz`, `prevlek`, `zradce`, `pokracovat`; `pohled(ja)`, `skore(hrac)`, `splneny(sloupec)`, `do_slovniku()`, `Hra.ze_slovniku(data)`; fáze `TAH`, `VOLBA`, `VYHODNOCENI`, `KONEC`; výjimka `ChybaHry` (text pro hráče) | stav v objektu, náhoda přes předané `rng` | `karty` |
-| `rosady/server.py` | dnes tři věci v jednom souboru (327 ř.): místnost (`Mistnost`), úložiště (`Uloziste`), HTTP a WebSocket (`vytvor_aplikaci`) | `vytvor_aplikaci(data_dir, obrazky_dir, priprav_obrazky)` → FastAPI; REST a WS podle SPECIFIKACE §4 | `data/mistnosti/*.json`, `data/sal_slavy.json` | `engine`, `karty`, `obrazky` |
+| `rosady/server.py` | dnes tři věci v jednom souboru (328 ř.): místnost (`Mistnost`), úložiště (`Uloziste`), HTTP a WebSocket (`vytvor_aplikaci`) | `vytvor_aplikaci(data_dir, obrazky_dir, priprav_obrazky)` → FastAPI; REST a WS podle SPECIFIKACE §4 | `data/mistnosti/*.json`, `data/sal_slavy.json` | `engine`, `karty`, `obrazky` |
 | `rosady/obrazky.py` | zmenšení ilustrací, symbolů kategorií a pozadí na WebP; už hotové přeskočí | `priprav(zdroje, cil)` → počet nových obrázků; CLI `python -m rosady.obrazky [cil]` | čte `zdroje/obrazky/karty_podklady/`, píše `OBRAZKY_DIR` | `karty` |
 | `web/app.js` | klient: směrování podle `#KOD`, REST, WebSocket, vykreslení | – (jeden skript) | `localStorage` (SPECIFIKACE §3.4) | REST a WS serveru |
 
@@ -51,8 +51,9 @@ Hra není portál. Z `self_hosting/docs/portaly/` platí principy z BEZPECNOST a
 | BEZPECNOST §4 tokeny | ano, bez hesel | token hráče `token_urlsafe(16)`, porovnání `compare_digest` [kód]; návratový klíč s hashem, platností a jedním použitím KR-008; token s diakritikou KR-011 |
 | BEZPECNOST §5 autorizace | ano | engine hlídá tah a volbu, server zakladatele [kód]; testy odmítnutí KR-017 |
 | BEZPECNOST §10 logy | ano | dnes token a IP v přístupovém logu uvicornu → KR-015 |
-| BEZPECNOST §13 závislosti | ano | verze nejsou pinované (`>=`) → KR-022 |
-| BEZPECNOST §15 limity | ano | velikost zprávy WS, počet místností → KR-016 |
+| BEZPECNOST §13 závislosti | ano | verze nejsou pinované (`>=`), runner instaluje při každém běhu nejnovější → KR-022 |
+| BEZPECNOST §9 provoz kontejneru | ano | kontejner běží jako root, obraz obsahuje podklady bez licence (font Canterbury) → KR-025 |
+| BEZPECNOST §15 limity | ano | velikost zprávy WS, počet místností → KR-016; založení s neplatným jménem nechá prázdnou místnost v paměti → KR-024 |
 | BEZPECNOST §2, §3, §6, §7, §11 | ne | není SQL, formuláře s cookies, přesměrování, upload ani e-maily. CSRF nehrozí: identita je token v těle a URL, ne cookie. |
 | ZAKLAD §2 role | ano, zjednodušeně | hráč, zakladatel (SPECIFIKACE §1) |
 | ZAKLAD §12 chyby | částečně | hráč dostane text, ne výjimku [test `test_neplatna_zprava_neshodi_spojeni`] |
@@ -81,7 +82,7 @@ Hra není portál. Z `self_hosting/docs/portaly/` platí principy z BEZPECNOST a
 | tamtéž | Engine bez vstupu a výstupu, server posílá každému jen jeho `pohled` | pravidla jdou testovat bez serveru, nikdo nevidí cizí karty | logika v serveru nebo v klientu |
 | tamtéž | Data jako JSON soubory, stav v paměti jednoho procesu, zápis při každé akci | jednotky her, žádná databáze k provozu; restart hru nepřeruší | SQLite (zbytečné při tomto objemu) |
 | tamtéž | Identita hráče = náhodný token v prohlížeči, bez účtů | rodina se nemá registrovat; token v souboru místnosti je čitelný jen správci serveru | účty a hesla (ZAKLAD §1, zbytečně těžké) |
-| „Redesign karet: kresli se v prohlížeci“ | Karty kreslí prohlížeč, z obrázků se berou jen ilustrace a symboly | změna textu bez generování obrázků, menší data přes VPN | hotové obrázky karet (`generovani_karet.py`) |
+| 2026-10-06 (commit `4cd662a`) | Karty kreslí prohlížeč, z obrázků se berou jen ilustrace a symboly | změna textu bez generování obrázků, menší data přes VPN | hotové obrázky karet (`generovani_karet.py`) |
 | 2026-11-27 | Port jen na `127.0.0.1`, ven `tailscale serve` (commit `2311b24`) | ZASADY §3.4 | `8000:8000` na všech rozhraních |
 | 2026-11-28 | Kód, komentáře a commity česky (výjimka z PRAVIDLA §10, Matouš) | pojmy hry jsou české, kód je česky od začátku | nový kód anglicky, přepis |
 | 2026-11-28 | Před novými funkcemi M1 rozdělit `server.py` na `mistnosti`, `uloziste`, `server` (KR-014) | PRAVIDLA §3.2, §3.6; M1 přidá 5 akcí a soubor by přerostl 400 ř. | přidávat do `server.py` |
