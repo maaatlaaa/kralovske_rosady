@@ -37,7 +37,7 @@ Moduly, jejich API a kam patří nový kód: [docs/ARCHITEKTURA.md](docs/ARCHITE
 
 ## Grafika a cizí kód
 - Ilustrace v `zdroje/obrazky/karty_podklady/` a obrázky obálky (`main_cz*`, `pozadi_*`) nemají doloženou licenci. Smí se používat jen pro soukromé hraní v tailnetu. Nic z nich se nezveřejňuje, nekopíruje do nových míst ani neposílá do externích služeb.
-- Nová grafika jen s doloženou licencí. Generuje se na Macu (`generovani_ilustraci.py`, jen modely z `POVOLENE_MODELY`). Worker obrázky negeneruje.
+- Nová grafika jen s doloženou licencí: ChatGPT, Bing Image Creator nebo lokální modely z `POVOLENE_MODELY` (`generovani_ilustraci.py`, Mac), u každého obrázku nástroj a datum (brief, rozhodnutí 2026-11-28). Generuje Matouš, worker obrázky negeneruje.
 - `puvodni_pygame/` a `generovani_karet.py` jsou historické a nemění se.
 - Nové závislosti jen s permisivní licencí a s pinovanou verzí (PRAVIDLA §9).
 

@@ -59,8 +59,7 @@ Při prvním spuštění se z obrázků v `zdroje/obrazky/karty_podklady` a z po
 - Písma webu Grenze Gotisch a Alegreya mají licenci SIL OFL (`web/fonty/OFL-*.txt`).
 - Ilustrace v `zdroje/obrazky/karty_podklady/`, obrázky v `zdroje/obrazky/karty/` a obrázky s motivem obálky (`main_cz*`, `pozadi_*`) **nemají doloženou licenci**. Smí se používat jen pro soukromé hraní v tailnetu. Pozadí s motivem obálky se z webu odstraní (úkol KR-013) a nová grafika vznikne s doloženou licencí (milník M2).
 - Font `zdroje/fonty/Canterbury.ttf` nemá doloženou licenci. Používá ho jen starý `generovani_karet.py`, web ne. Dnes se ale kopíruje do Docker obrazu, vyřadí ho KR-025 (ze zdrojů se nemaže).
-- Návrhy ilustrací v `zdroje/obrazky/navrhy/` (ChatGPT, Bing) mají licenci zatím nerozhodnutou (KR-003). Do rozhodnutí platí totéž co pro ilustrace výše.
-- Nové ilustrace se generují lokálně jen modely s licencí Apache 2.0 (`POVOLENE_MODELY` v `generovani_ilustraci.py`, výstupy a log v `ilustrace_navrhy/`).
+- Nová grafika (M2) smí vzniknout v ChatGPT, Bing Image Creatoru nebo lokálně modely s licencí Apache 2.0 (`POVOLENE_MODELY` v `generovani_ilustraci.py`, výstupy a log v `ilustrace_navrhy/`). U každého obrázku se zapíše nástroj a datum vzniku (rozhodnutí 2026-11-28). Návrhy jsou v `zdroje/obrazky/navrhy/`.
 
 ## Struktura
 

@@ -108,7 +108,7 @@ Zápis jde přes dočasný soubor `.tmp` a přejmenování [kód `Uloziste.uloz`
 
 ### 3.3 `data/sal_slavy.json` [kód `Uloziste._zapis_do_salu`]
 Pole záznamů `{"datum": "RRRR-MM-DD HH:MM", "poradi": [{"jmeno", "body"}]}` v pořadí odehrání.
-- Čas je čas kontejneru. Ten nemá nastavenou zónu, takže je zřejmě v UTC [kód: `Dockerfile` bez `TZ`].
+- Čas je čas kontejneru. Dnes nemá nastavenou zónu, takže je v UTC [spuštěno 2026-11-28: `python:3.12-slim` hlásí `UTC`]. Po [KR-025] je zóna `Europe/Prague` (rozhodnutí 2026-11-28).
 - Hráči se poznají jen podle jména. Při shodě bodů vítězí všichni se shodou.
 - Zápis je dnes přímý, ne přes dočasný soubor. Atomický zápis řeší [KR-021].
 

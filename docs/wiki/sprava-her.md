@@ -30,7 +30,7 @@ Smazání je nevratné. Hráčům zůstane hra v *Moje hry*, po kliknutí dostan
 **Do té doby:** ukončit hru na serveru (viz výše).
 
 ## Sál slávy
-- Soubor `data/sal_slavy.json` je pole záznamů `{datum, poradi: [{jmeno, body}]}`. Datum je čas kontejneru bez nastavené zóny, tedy UTC (o hodinu nebo dvě méně než v Česku).
+- Soubor `data/sal_slavy.json` je pole záznamů `{datum, poradi: [{jmeno, body}]}`. Datum je čas kontejneru: do KR-025 v UTC (o hodinu nebo dvě méně než v Česku), potom v zóně `Europe/Prague`.
 - **Sloučení jmen** („Matouš“ a „Matous“ jsou pro hru dva hráči) nebo smazání záznamu: zastavit kontejner, opravit JSON v editoru a ověřit, že je platný. Pak kontejner spustit.
   ```bash
   docker compose stop
