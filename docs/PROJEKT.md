@@ -94,6 +94,7 @@ Novější rozhodnutí nahrazuje starší.
 | 2026-11-28 | Složka data/ se nezálohuje | Matouš (chat) |
 | 2026-11-28 | Výjimka z PRAVIDLA-VYVOJE §10: identifikátory, komentáře i commity česky | Matouš (chat) |
 | 2026-11-28 | Úkoly M1 (KR-011, KR-013 až KR-022, KR-024, KR-025, KR-002, KR-005, KR-008) schválené do [todo]; KR-003, KR-009, KR-010 a KR-023 zůstávají [proposed] | Matouš (chat) |
+| 2026-11-28 | Licence nové grafiky (M2): jako doložená licence se počítají ChatGPT, Bing Image Creator i lokální modely z POVOLENE_MODELY; u každého obrázku se zapíše nástroj a datum vzniku | Matouš (chat) |
 
 ## Otevřené otázky pro Matouše
 Neblokují práci, vedoucí postupuje podle doporučení.
