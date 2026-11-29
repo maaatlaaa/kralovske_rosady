@@ -49,8 +49,11 @@ class Mistnost:
         self.spojeni = {}        # token -> set(WebSocket)
 
     def hrac_podle_tokenu(self, token):
+        # compare_digest umi retezce jen v ASCII, na cizim textu by spadl,
+        # proto se porovnavaji bajty
+        zadany = (token or "").encode("utf-8")
         for i, hrac in enumerate(self.hraci):
-            if secrets.compare_digest(hrac["token"], token or ""):
+            if secrets.compare_digest(hrac["token"].encode("utf-8"), zadany):
                 return i
         return None
 

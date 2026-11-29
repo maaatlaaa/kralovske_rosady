@@ -1,4 +1,5 @@
 import pytest
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
 from rosady.server import vytvor_aplikaci
@@ -62,6 +63,20 @@ def test_cizi_token_neprojde(slozka):
     kod, _ = zaloz_hru(c, ["A", "B"])
     with c.websocket_connect(f"/ws/{kod}?token=spatny") as ws:
         assert ws.receive_json()["typ"] == "neplatne"
+
+
+@pytest.mark.parametrize("token", ["č", "🂡"], ids=["diakritika", "emoji"])
+def test_token_mimo_ascii_dopadne_jako_cizi(slozka, token):
+    c = klient(slozka)
+    kod, _ = zaloz_hru(c, ["A", "B"])
+    with c.websocket_connect(f"/ws/{kod}?token=spatny") as ws:
+        odpoved_cizimu = ws.receive_json()
+    with c.websocket_connect(f"/ws/{kod}?token={token}") as ws:
+        odpoved = ws.receive_json()
+        assert odpoved["typ"] == "neplatne"
+        assert odpoved == odpoved_cizimu
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
 
 
 def test_tah_a_ulozeni_po_restartu(slozka):

@@ -146,8 +146,8 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 ### 4.3 WebSocket `/ws/{kod}?token=<token>` [kód `soket`, `proved`]
 **Připojení:**
 - Neznámá místnost nebo cizí token: server pošle `{"typ": "neplatne", "zprava": …}` a zavře spojení [test `test_cizi_token_neprojde`]. Web hru zapomene a vrátí se na úvod.
+- Token s jiným než ASCII znakem (`?token=č`) je cizí token jako každý jiný. Porovnává se `secrets.compare_digest` nad bajty v UTF-8 [test `test_token_mimo_ascii_dopadne_jako_cizi`].
 - Platný token: spojení se přidá k hráči (víc zařízení najednou jde) a všem se rozešle stav.
-- **Známá chyba:** token s jiným než ASCII znakem (`?token=č`) shodí obsluhu spojení, protože `secrets.compare_digest` vyhodí `TypeError` [spuštěno 2026-11-28]. Po [KR-011] dostane stejnou odpověď jako cizí token.
 
 **Zprávy serveru:**
 | `typ` | Obsah | Kdy |
