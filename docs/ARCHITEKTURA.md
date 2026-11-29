@@ -53,7 +53,7 @@ Hra není portál. Z `self_hosting/docs/portaly/` platí principy z BEZPECNOST a
 | BEZPECNOST §10 logy | ano | dnes token a IP v přístupovém logu uvicornu → KR-015 |
 | BEZPECNOST §13 závislosti | ano | verze nejsou pinované (`>=`), runner instaluje při každém běhu nejnovější → KR-022 |
 | BEZPECNOST §9 provoz kontejneru | ano | kontejner běží jako root, obraz obsahuje podklady bez licence (font Canterbury) → KR-025 |
-| BEZPECNOST §15 limity | ano | velikost zprávy WS, počet místností → KR-016; založení s neplatným jménem nechá prázdnou místnost v paměti → KR-024 |
+| BEZPECNOST §15 limity | ano | velikost zprávy WS, počet místností → KR-016; založení s neplatným jménem místnost nevytvoří [test `test_zalozeni_s_neplatnym_jmenem_nevytvori_mistnost`] |
 | BEZPECNOST §2, §3, §6, §7, §11 | ne | není SQL, formuláře s cookies, přesměrování, upload ani e-maily. CSRF nehrozí: identita je token v těle a URL, ne cookie. |
 | ZAKLAD §2 role | ano, zjednodušeně | hráč, zakladatel (SPECIFIKACE §1) |
 | ZAKLAD §12 chyby | částečně | hráč dostane text, ne výjimku [test `test_neplatna_zprava_neshodi_spojeni`] |

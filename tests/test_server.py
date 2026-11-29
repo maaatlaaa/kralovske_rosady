@@ -58,6 +58,34 @@ def test_lobby_a_start(slozka):
                   json={"jmeno": "Nikola"}).status_code == 409
 
 
+@pytest.mark.parametrize("jmeno", ["   ", "\t\n"],
+                         ids=["mezery", "tabulator_a_novy_radek"])
+def test_zalozeni_s_neplatnym_jmenem_nevytvori_mistnost(slozka, jmeno):
+    c = klient(slozka)
+    zaloz_hru(c, ["A"])
+    mistnosti = c.app.state.uloziste.mistnosti
+    slozka_mistnosti = slozka / "data" / "mistnosti"
+    kody_pred = set(mistnosti)
+    soubory_pred = set(slozka_mistnosti.iterdir())
+
+    odmitnuto = c.post("/api/mistnosti", json={"jmeno": jmeno})
+    assert odmitnuto.status_code == 400
+    assert odmitnuto.json() == {"detail": "Zadej jméno."}
+    assert set(mistnosti) == kody_pred, "v paměti přibyla místnost"
+    assert set(slozka_mistnosti.iterdir()) == soubory_pred, "přibyl soubor"
+
+    # platne zalozeni po odmitnutem dal funguje
+    prijato = c.post("/api/mistnosti", json={"jmeno": "  Nové   jméno "})
+    assert prijato.status_code == 200
+    kod = prijato.json()["kod"]
+    assert set(mistnosti) == kody_pred | {kod}
+    assert (slozka_mistnosti / f"{kod}.json").is_file()
+    with c.websocket_connect(f"/ws/{kod}?token={prijato.json()['token']}") as ws:
+        stav = posledni_stav(ws)
+        assert stav["zakladatel"]
+        assert [h["jmeno"] for h in stav["hraci"]] == ["Nové jméno"]
+
+
 def test_cizi_token_neprojde(slozka):
     c = klient(slozka)
     kod, _ = zaloz_hru(c, ["A", "B"])

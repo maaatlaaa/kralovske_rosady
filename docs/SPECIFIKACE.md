@@ -141,7 +141,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 
 - Kód místnosti se v cestě porovnává bez ohledu na velikost písmen.
 - Jméno se ořízne a vnitřní mezery se sloučí. Musí mít 1–20 znaků. [KR-016] navíc odstraní řídicí a neviditelné znaky (Unicode Cc a Cf).
-- **Známá chyba:** `POST /api/mistnosti` vytvoří místnost v paměti dřív, než ověří jméno. Se jménem z mezer vrátí 400, ale prázdná místnost zůstane do restartu a kdo se do ní připojí, stane se zakladatelem [spuštěno 2026-11-28]. Opraví [KR-024]: neplatné jméno místnost nevytvoří.
+- `POST /api/mistnosti` ověří jméno dřív, než místnost vznikne. Po odmítnutém založení nepřibude místnost v paměti ani soubor [test `test_zalozeni_s_neplatnym_jmenem_nevytvori_mistnost`].
 
 ### 4.3 WebSocket `/ws/{kod}?token=<token>` [kód `soket`, `proved`]
 **Připojení:**
