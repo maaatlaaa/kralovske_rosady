@@ -10,7 +10,7 @@
 |---|---|
 | `tests/test_engine.py` | pravidla karet, vyhodnocení, skóre, 60 náhodných celých her včetně uložení a načtení |
 | `tests/test_nejednoznacna_pravidla.py` | rozhodnutí, která originální pravidla neříkají (README) |
-| `tests/test_server.py` | lobby, cizí token, tah, restart, neplatné zprávy, opuštění, katalog |
+| `tests/test_server.py` | lobby, cizí token (i mimo ASCII), tah, restart, neplatné zprávy, opuštění, katalog |
 
 Nepokryté (stav 2026-11-28): web (`web/`), zápis do Sálu slávy a expirace (KR-002), Převlek, Zrádce a Pokračovat přes server, příprava obrázků, sestavení obrazu.
 
