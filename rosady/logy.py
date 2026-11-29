@@ -2,8 +2,8 @@
 Nastavení logů: aplikace píše události místností a z logu serveru se vyřadí
 řádky s IP adresou a tokenem (SPECIFIKACE §6).
 
-Do loggeru "rosady" patří jen kód místnosti a co se s ní stalo, nikdy jméno,
-token, klíč ani IP adresa.
+Do loggeru "rosady" patří jen kód místnosti a co se s ní stalo a chyby Sálu
+slávy, nikdy jméno, token, klíč, IP adresa ani obsah souboru.
 """
 
 import logging

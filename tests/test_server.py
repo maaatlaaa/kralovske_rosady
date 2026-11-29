@@ -1,13 +1,15 @@
 import copy
 import json
+import logging
 import random
 import time
 from datetime import datetime
+from pathlib import Path
 
 import pytest
 from fastapi import WebSocketDisconnect
 
-from rosady.engine import KONEC, Hra
+from rosady.engine import KONEC, POCET_KOL, Hra
 from rosady.server import MAX_STARI_MISTNOSTI
 from tests.pomocne import klient, nahodny_krok, posledni_stav, zaloz_hru
 
@@ -472,7 +474,7 @@ def test_neaktivni_mistnost_se_pri_nacteni_smaze(slozka):
                    json={"jmeno": "C"}).status_code == 200
 
 
-# platný JSON nečekaného tvaru sem nepatří, řeší ho KR-021
+# platný JSON nečekaného tvaru hlídá test níže
 @pytest.mark.parametrize("obsah", [
     b"tohle neni json",
     b"",
@@ -498,6 +500,320 @@ def test_poskozeny_soubor_mistnosti_server_preskoci(slozka, obsah):
             assert posledni_stav(ws)["kod"] == kod
     # přeskočený soubor se nesmaže ani nepřepíše, správce ho může opravit
     assert poskozeny.read_bytes() == obsah
+
+
+def zmen(cesta, hodnota):
+    """Úprava dat místnosti: na místě `cesta` nastaví `hodnota`."""
+    def uprava(data):
+        cil = data
+        for klic in cesta[:-1]:
+            cil = cil[klic]
+        cil[cesta[-1]] = hodnota
+        return data
+    return uprava
+
+
+def smaz_pole(*cesta):
+    """Úprava dat místnosti: smaže pole na místě `cesta`."""
+    def uprava(data):
+        cil = data
+        for klic in cesta[:-1]:
+            cil = cil[klic]
+        del cil[cesta[-1]]
+        return data
+    return uprava
+
+
+def cele(hodnota):
+    """Úprava, která celý obsah souboru nahradí jinou hodnotou."""
+    return lambda data: hodnota
+
+
+NECEKANE_TVARY = {
+    "prazdne_pole": cele([]),
+    "pole": cele([1, 2]),
+    "retezec": cele("x"),
+    "cislo": cele(5),
+    "null": cele(None),
+    "prazdny_objekt": cele({}),
+    "chybi_hraci": smaz_pole("hraci"),
+    "chybi_cas": smaz_pole("zmeneno"),
+    "chybi_hra": smaz_pole("hra"),
+    "kod_neni_retezec": zmen(["kod"], ["I"]),
+    "hraci_nejsou_pole": zmen(["hraci"], 5),
+    "hraci_jako_objekt": zmen(["hraci"], {}),
+    "hrac_neni_objekt": zmen(["hraci", 0], "A"),
+    "hrac_bez_tokenu": smaz_pole("hraci", 0, "token"),
+    "token_neni_retezec": zmen(["hraci", 0, "token"], 5),
+    "jmeno_neni_retezec": zmen(["hraci", 0, "jmeno"], None),
+    "cas_neni_cislo": zmen(["zmeneno"], "dnes"),
+    "cas_prilis_velky": zmen(["zmeneno"], 10 ** 400),
+    "hra_je_pole": zmen(["hra"], []),
+    "hra_je_prazdny_objekt": zmen(["hra"], {}),
+    "hra_je_retezec": zmen(["hra"], "x"),
+    "hra_bez_faze": smaz_pole("hra", "faze"),
+    "hra_bez_sloupcu": smaz_pole("hra", "sloupce"),
+    "hrac_hry_bez_ruky": smaz_pole("hra", "hraci", 0, "ruka"),
+    "hrac_hry_neni_objekt": zmen(["hra", "hraci", 0], 5),
+    "sloupce_nejsou_pole": zmen(["hra", "sloupce"], 5),
+    "karta_neni_objekt": zmen(["hra", "sloupce", 0], [5]),
+    "vysledek_neni_objekt": zmen(["hra", "vysledky_kola"], [5]),
+    "soucty_nejsou_objekt": zmen(["hra", "vysledky_kola"], [{"soucty": []}]),
+    "mene_hracu_ve_hre": smaz_pole("hra", "hraci", 1),
+}
+
+
+def zaloz_dobre_a_vzor(c, slozka):
+    """Platné místnosti a data rozehrané hry pod volným kódem IIII."""
+    dobre = {}
+    for jmeno in ["A", "B"]:
+        kod, tokeny = zaloz_hru(c, [jmeno])
+        dobre[kod] = tokeny[0]
+    kod, _, _ = spustena_hra(c, ["C", "D"])
+    soubor = soubor_mistnosti(slozka, kod)
+    vzor = json.loads(soubor.read_text("utf-8"))
+    soubor.unlink()
+    # I v kódech místností není, takže se nesrazí s žádnou platnou
+    vzor["kod"] = "IIII"
+    return dobre, vzor
+
+
+@pytest.mark.parametrize("uprava", NECEKANE_TVARY.values(),
+                         ids=NECEKANE_TVARY.keys())
+def test_mistnost_necekaneho_tvaru_server_preskoci(slozka, caplog, uprava):
+    c = klient(slozka)
+    dobre, vzor = zaloz_dobre_a_vzor(c, slozka)
+    poskozeny = soubor_mistnosti(slozka, "IIII")
+    obsah = json.dumps(uprava(vzor)).encode()
+    poskozeny.write_bytes(obsah)
+    caplog.clear()
+
+    c2 = klient(slozka)
+
+    assert c2.get("/health").json() == {"ok": True}
+    assert set(c2.app.state.uloziste.mistnosti) == set(dobre)
+    for kod, token in dobre.items():
+        with c2.websocket_connect(f"/ws/{kod}?token={token}") as ws:
+            assert posledni_stav(ws)["kod"] == kod
+    assert poskozeny.read_bytes() == obsah, "přeskočený soubor se změnil"
+    varovani = [z for z in caplog.records if z.name == "rosady"]
+    assert [z.levelno for z in varovani] == [logging.WARNING]
+    assert varovani[0].getMessage().startswith(
+        "místnost IIII: soubor nelze načíst (")
+
+
+def test_nezmeneny_vzor_mistnosti_se_nacte(slozka):
+    # jinak by test výše prošel i s rozbitým vzorem
+    c = klient(slozka)
+    _, vzor = zaloz_dobre_a_vzor(c, slozka)
+    soubor_mistnosti(slozka, "IIII").write_text(json.dumps(vzor), "utf-8")
+
+    assert "IIII" in klient(slozka).app.state.uloziste.mistnosti
+
+
+def test_stary_soubor_necekaneho_tvaru_se_nesmaze(slozka):
+    c = klient(slozka)
+    _, vzor = zaloz_dobre_a_vzor(c, slozka)
+    vzor["zmeneno"] = time.time() - MAX_STARI_MISTNOSTI - 60
+    del vzor["hra"]["faze"]
+    poskozeny = soubor_mistnosti(slozka, "IIII")
+    poskozeny.write_text(json.dumps(vzor), "utf-8")
+
+    c2 = klient(slozka)
+    # úklid neaktivních místností běží i při zakládání nové hry
+    zaloz_hru(c2, ["E"])
+
+    assert poskozeny.is_file()
+
+
+def test_nova_mistnost_neprepise_nenacteny_soubor(slozka, monkeypatch):
+    klient(slozka)
+    poskozeny = soubor_mistnosti(slozka, "JJJJ")
+    poskozeny.write_text("[]", "utf-8")
+    c = klient(slozka)
+    # los kódu: nejdřív kód poškozeného souboru, potom volný
+    pismena = iter("JJJJKKKK")
+    monkeypatch.setattr("rosady.server.secrets.choice",
+                        lambda znaky: next(pismena))
+
+    kod, _ = zaloz_hru(c, ["A"])
+
+    assert kod == "KKKK"
+    assert poskozeny.read_text("utf-8") == "[]"
+
+
+# ----------------------------- odolné ukládání (SPECIFIKACE §3, §6, KR-021)
+
+PLATNY_ZAZNAM = {"datum": "2026-01-02 18:30",
+                 "poradi": [{"jmeno": "Dříve", "body": 7}]}
+
+
+def pred_poslednim_tahem(c, jmena):
+    """Hra v posledním kole, kterou ukončí vyložení po jedné kartě od každého."""
+    kod, tokeny, hra = spustena_hra(c, jmena)
+    hra.kolo = POCET_KOL - 1
+    hra.hlavicka = [{"kategorie": "Hudba", "hodnota": 1} for _ in jmena]
+    c.app.state.uloziste.uloz(c.app.state.uloziste.mistnosti[kod])
+    return kod, tokeny
+
+
+def dohraj_pres_websocket(c, kod, tokeny):
+    for hrac, token in enumerate(tokeny):
+        stav = proved_akci(c, kod, token,
+                           {"akce": "vyloz", "karta": 0, "sloupec": hrac})
+    assert stav["hra"]["faze"] == KONEC
+    assert stav["hra"]["poradi"]
+
+
+def chyby_v_logu(caplog):
+    return [z.getMessage() for z in caplog.records
+            if z.name == "rosady" and z.levelno == logging.ERROR]
+
+
+@pytest.mark.parametrize("obsah", [
+    b"tohle neni json",
+    b"",
+    b'[{"datum": "2026-01-02 18:30", "por',
+    b"\xff\xfe\x00",
+    b"{}",
+    b"5",
+    b"null",
+    b'"x"',
+    b"[" * 100_000,
+], ids=["text", "prazdny", "useknuty", "neni_utf8", "objekt", "cislo", "null",
+        "retezec", "hluboke_vnoreni"])
+def test_poskozeny_sal_slavy_neshodi_cteni_ani_dohrani(slozka, caplog, obsah):
+    c = klient(slozka)
+    sal = slozka / "data" / "sal_slavy.json"
+    sal.write_bytes(obsah)
+
+    odpoved = c.get("/api/sal-slavy")
+    assert (odpoved.status_code, odpoved.json()) == (200, [])
+    assert len(chyby_v_logu(caplog)) == 1
+    assert chyby_v_logu(caplog)[0].startswith(
+        "Sál slávy: soubor nelze načíst (")
+
+    kod, tokeny = pred_poslednim_tahem(c, ["Alfa", "Beta"])
+    caplog.clear()
+    dohraj_pres_websocket(c, kod, tokeny)
+
+    assert sal.read_bytes() == obsah, "poškozený soubor se přepsal"
+    assert chyby_v_logu(caplog)[-1] == (
+        f"místnost {kod}: hra skončila, ale do Sálu slávy se nezapsala")
+    assert "Alfa" not in caplog.text
+    # výsledek zůstává v souboru místnosti a není označený jako zapsaný
+    ulozeno = json.loads(soubor_mistnosti(slozka, kod).read_text("utf-8"))
+    assert ulozeno["hra"]["faze"] == KONEC
+    assert ulozeno["zapsano_do_salu"] is False
+    assert c.get("/api/sal-slavy").status_code == 200
+
+
+def test_necitelny_sal_slavy_neshodi_cteni_ani_dohrani(slozka, caplog):
+    c = klient(slozka)
+    # složka místo souboru: čtení skončí chybou systému
+    (slozka / "data" / "sal_slavy.json").mkdir()
+
+    assert c.get("/api/sal-slavy").json() == []
+    kod, tokeny = pred_poslednim_tahem(c, ["Alfa", "Beta"])
+    dohraj_pres_websocket(c, kod, tokeny)
+
+    assert chyby_v_logu(caplog)
+    assert not c.app.state.uloziste.mistnosti[kod].zapsano_do_salu
+
+
+@pytest.mark.parametrize("vadny", [
+    5,
+    None,
+    {},
+    {"datum": "2026-01-02 18:30"},
+    {"datum": 5, "poradi": [{"jmeno": "X", "body": 1}]},
+    {"datum": "2026-01-02 18:30", "poradi": []},
+    {"datum": "2026-01-02 18:30", "poradi": "x"},
+    {"datum": "2026-01-02 18:30", "poradi": [5]},
+    {"datum": "2026-01-02 18:30", "poradi": [{"body": 1}]},
+    {"datum": "2026-01-02 18:30", "poradi": [{"jmeno": "X"}]},
+    {"datum": "2026-01-02 18:30",
+     "poradi": [{"jmeno": "X", "body": float("nan")}]},
+], ids=["cislo", "null", "prazdny", "bez_poradi", "datum_cislo",
+        "prazdne_poradi", "poradi_retezec", "misto_cislo", "bez_jmena",
+        "bez_bodu", "body_nan"])
+def test_vadny_zaznam_v_sali_slavy_se_neukaze_ani_nesmaze(slozka, caplog,
+                                                         vadny):
+    c = klient(slozka)
+    sal = slozka / "data" / "sal_slavy.json"
+    sal.write_text(json.dumps([vadny, PLATNY_ZAZNAM]), "utf-8")
+
+    odpoved = c.get("/api/sal-slavy")
+    assert (odpoved.status_code, odpoved.json()) == (200, [PLATNY_ZAZNAM])
+    assert chyby_v_logu(caplog) == [
+        "Sál slávy: vynechané záznamy nečekaného tvaru: 1"]
+
+    kod, tokeny = pred_poslednim_tahem(c, ["Alfa", "Beta"])
+    dohraj_pres_websocket(c, kod, tokeny)
+
+    ulozeno = json.loads(sal.read_text("utf-8"))
+    assert len(ulozeno) == 3
+    # porovnání přes text, protože NaN se nerovná ani sám sobě
+    assert json.dumps(ulozeno[:2]) == json.dumps([vadny, PLATNY_ZAZNAM])
+    assert len(c.get("/api/sal-slavy").json()) == 2
+    assert c.app.state.uloziste.mistnosti[kod].zapsano_do_salu
+
+
+def prerus_zapis(monkeypatch, nazev, kolikaty):
+    """Daný zápis souboru `nazev.*` zapíše jen půlku a selže jako plný disk."""
+    puvodni = Path.write_text
+    zapisy = []
+
+    def zapis(cesta, text, *argumenty, **volby):
+        if cesta.stem == nazev:
+            zapisy.append(cesta)
+            if len(zapisy) == kolikaty:
+                puvodni(cesta, text[:len(text) // 2], *argumenty, **volby)
+                raise OSError("zápis přerušen")
+        return puvodni(cesta, text, *argumenty, **volby)
+
+    monkeypatch.setattr(Path, "write_text", zapis)
+
+
+def test_preruseny_zapis_salu_slavy_necha_puvodni_soubor(slozka, monkeypatch):
+    c = klient(slozka)
+    sal = slozka / "data" / "sal_slavy.json"
+    sal.write_text(json.dumps([PLATNY_ZAZNAM]), "utf-8")
+    puvodni = sal.read_bytes()
+    mistnost = rozehrana_mistnost(c)
+    dohraj(mistnost.hra)
+    prerus_zapis(monkeypatch, "sal_slavy", kolikaty=1)
+
+    with pytest.raises(OSError):
+        c.app.state.uloziste.uloz(mistnost)
+
+    assert sal.read_bytes() == puvodni
+    assert not mistnost.zapsano_do_salu
+
+
+def test_preruseny_druhy_zapis_mistnosti_necha_citelny_soubor(slozka,
+                                                              monkeypatch):
+    c = klient(slozka)
+    mistnost = rozehrana_mistnost(c)
+    dohraj(mistnost.hra)
+    # první zápis uloží dohranou hru, druhý ji označí jako zapsanou do Sálu
+    prerus_zapis(monkeypatch, mistnost.kod, kolikaty=2)
+
+    with pytest.raises(OSError):
+        c.app.state.uloziste.uloz(mistnost)
+
+    nactena = klient(slozka).app.state.uloziste.mistnosti[mistnost.kod]
+    assert nactena.hra.faze == KONEC
+
+
+def test_po_dohrani_nezustanou_docasne_soubory(slozka):
+    c = klient(slozka)
+    kod, tokeny = pred_poslednim_tahem(c, ["Alfa", "Beta"])
+    dohraj_pres_websocket(c, kod, tokeny)
+
+    soubory = {s.relative_to(slozka / "data").as_posix()
+               for s in (slozka / "data").rglob("*") if s.is_file()}
+    assert soubory == {f"mistnosti/{kod}.json", "sal_slavy.json"}
 
 
 def test_katalog_a_index(slozka):
