@@ -6,38 +6,10 @@ from datetime import datetime
 
 import pytest
 from fastapi import WebSocketDisconnect
-from fastapi.testclient import TestClient
 
 from rosady.engine import KONEC, Hra
-from rosady.server import MAX_STARI_MISTNOSTI, vytvor_aplikaci
-from tests.pomocne import nahodny_krok
-
-
-@pytest.fixture
-def slozka(tmp_path):
-    (tmp_path / "obrazky").mkdir()
-    return tmp_path
-
-
-def klient(slozka):
-    return TestClient(vytvor_aplikaci(data_dir=slozka / "data",
-                                      obrazky_dir=slozka / "obrazky",
-                                      priprav_obrazky=False))
-
-
-def zaloz_hru(c, jmena):
-    odpoved = c.post("/api/mistnosti", json={"jmeno": jmena[0]}).json()
-    kod, tokeny = odpoved["kod"], [odpoved["token"]]
-    for jmeno in jmena[1:]:
-        tokeny.append(c.post(f"/api/mistnosti/{kod}/pripojit",
-                             json={"jmeno": jmeno}).json()["token"])
-    return kod, tokeny
-
-
-def posledni_stav(ws):
-    zprava = ws.receive_json()
-    assert zprava["typ"] == "stav", zprava
-    return zprava["stav"]
+from rosady.server import MAX_STARI_MISTNOSTI
+from tests.pomocne import klient, nahodny_krok, posledni_stav, zaloz_hru
 
 
 def posli(c, kod, token, zprava):
