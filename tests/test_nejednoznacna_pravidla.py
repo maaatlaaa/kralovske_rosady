@@ -11,6 +11,7 @@ from rosady.karty import KATEGORIE
 
 from .test_engine import (dej_do_ruky, karta, nastav_cile, nastav_sloupec,
                           nova_hra, vyhodnot)
+from .test_server import klient, proved_akci, zaloz_hru
 
 
 # ------------- Mag a Carodejnice posuzuji hodnoty se zapocitanymi bonusy
@@ -255,3 +256,27 @@ def test_ctyri_carodejnice_se_zrusi():
     vysledek = vyhodnot(hra, 0)
     assert vysledek["soucty"] == {0: 10, 1: 2, 2: 1}
     assert "Čarodějnice se navzájem zrušily." in vysledek["poznamky"]
+
+
+# ----------------------------------------- prvni kolo zacina zakladatel hry
+
+@pytest.mark.parametrize("seed", [0, 1, 2, 42, 2026])
+@pytest.mark.parametrize("pocet", range(2, 7))
+def test_prvni_kolo_zacina_hrac_s_indexem_0(pocet, seed):
+    hra = nova_hra(pocet, seed)
+    assert hra.kolo == 0
+    assert hra.na_tahu == 0, "první kolo nezačíná hráč s indexem 0"
+
+
+@pytest.mark.parametrize("pocet", range(2, 7))
+def test_po_startu_je_na_tahu_zakladatel(tmp_path, pocet):
+    (tmp_path / "obrazky").mkdir()
+    c = klient(tmp_path)
+    jmena = [f"hrac{i}" for i in range(pocet)]
+    # zaloz_hru: prvni jmeno mistnost zalozi, ostatni se pripoji
+    kod, tokeny = zaloz_hru(c, jmena)
+    stav = proved_akci(c, kod, tokeny[0], {"akce": "start"})
+    assert stav["zakladatel"] and stav["ja"] == 0, "zakladatel nemá index 0"
+    assert [h["jmeno"] for h in stav["hra"]["hraci"]] == jmena, (
+        "pořadí hráčů ve hře neodpovídá pořadí v místnosti")
+    assert stav["hra"]["na_tahu"] == 0, "po startu není na tahu zakladatel"
