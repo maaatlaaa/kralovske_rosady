@@ -101,6 +101,7 @@ Novější rozhodnutí nahrazuje starší.
 | 2026-11-29 | Návratový odkaz (KR-008) platí 24 hodin a jen jednou (uzavírá otevřenou otázku 2) | Matouš (chat) |
 | 2026-11-29 | Sál slávy náhledu (8204) se před testem M1 vyčistí smazáním volume náhledu; trvalé instance se to netýká | Matouš (chat) |
 | 2026-11-29 | Demo M1 se zkouší na PC a tabletu, mobil (KR-009, KR-010) zůstává odložený | Matouš (chat) |
+| 2026-11-29 | Podle doporučení (Matouš 2026-11-29): Opravit podle výhrad [otázka: [KR-016] validace zamítla práci: reject: [\"Rozpor s architektonickým rozhodnutím v docs/ARCHITEKTURA.md:89 (2026-11-28): před novými funkcemi M1 se má server.p] | Matouš (chat) |
 
 ## Otevřené otázky pro Matouše
 Neblokují práci, vedoucí postupuje podle doporučení.
