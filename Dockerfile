@@ -18,4 +18,5 @@ VOLUME /data
 EXPOSE 8000
 HEALTHCHECK --interval=60s --timeout=5s \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"
-CMD ["uvicorn", "rosady.server:vytvor_aplikaci", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+# --no-access-log: přístupový log obsahuje IP hráčů (docs/SPECIFIKACE.md §6)
+CMD ["uvicorn", "rosady.server:vytvor_aplikaci", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--no-access-log"]

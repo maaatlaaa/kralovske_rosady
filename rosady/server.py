@@ -24,6 +24,7 @@ from pydantic import BaseModel, Field
 from . import obrazky
 from .engine import KONEC, ChybaHry, Hra
 from .karty import MAX_HRACU, MIN_HRACU, katalog
+from .logy import nastav_logy
 
 KOREN = Path(__file__).resolve().parent.parent
 DATA_DIR = Path(os.environ.get("DATA_DIR", KOREN / "data"))
@@ -104,10 +105,14 @@ class Uloziste:
             try:
                 mistnost = Mistnost.ze_slovniku(json.loads(soubor.read_text("utf-8")))
             except (ValueError, KeyError) as chyba:
-                log.warning("nelze nacist %s: %s", soubor, chyba)
+                # text výjimky se neloguje, může v něm být obsah souboru
+                log.warning("místnost %s: soubor nelze načíst (%s)",
+                            soubor.stem, type(chyba).__name__)
                 continue
             if time.time() - mistnost.zmeneno > MAX_STARI_MISTNOSTI:
                 soubor.unlink()
+                log.info("místnost %s: smazána po 14 dnech beze změny",
+                         mistnost.kod)
                 continue
             self.mistnosti[mistnost.kod] = mistnost
 
@@ -134,6 +139,7 @@ class Uloziste:
     def smaz(self, mistnost):
         self.mistnosti.pop(mistnost.kod, None)
         (self.slozka_mistnosti / f"{mistnost.kod}.json").unlink(missing_ok=True)
+        log.info("místnost %s: smazána", mistnost.kod)
 
     def sal_slavy(self):
         if not self.soubor_salu.exists():
@@ -154,6 +160,7 @@ class Uloziste:
         soubor = self.slozka_mistnosti / f"{mistnost.kod}.json"
         soubor.write_text(json.dumps(mistnost.do_slovniku(), ensure_ascii=False),
                           "utf-8")
+        log.info("místnost %s: hra skončila", mistnost.kod)
 
 
 # ------------------------------------------------------------------ API
@@ -171,6 +178,7 @@ def ocisti_jmeno(jmeno):
 
 def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
                     priprav_obrazky=True):
+    nastav_logy()
     if priprav_obrazky:
         obrazky.priprav(KOREN / "zdroje" / "obrazky", obrazky_dir)
 
@@ -212,6 +220,7 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
         token = secrets.token_urlsafe(16)
         mistnost.hraci.append({"jmeno": jmeno, "token": token})
         uloziste.uloz(mistnost)
+        log.info("místnost %s: založena", mistnost.kod)
         return {"kod": mistnost.kod, "token": token}
 
     @aplikace.post("/api/mistnosti/{kod}/pripojit")
@@ -270,6 +279,8 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
         else:
             raise ChybaHry("Neznámá akce.")
         uloziste.uloz(mistnost)
+        if akce == "start":
+            log.info("místnost %s: hra spuštěna", mistnost.kod)
         return False
 
     @aplikace.websocket("/ws/{kod}")
