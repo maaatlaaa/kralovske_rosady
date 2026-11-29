@@ -10,10 +10,13 @@
 |---|---|
 | `tests/test_engine.py` | pravidla karet, vyhodnocení, skóre, 60 náhodných celých her včetně uložení a načtení |
 | `tests/test_nejednoznacna_pravidla.py` | rozhodnutí, která originální pravidla neříkají (README) |
-| `tests/test_server.py` | lobby, založení s neplatným jménem, cizí token (i mimo ASCII), tah, restart, neplatné zprávy, opuštění, katalog |
+| `tests/test_server.py` | lobby, založení s neplatným jménem, cizí token (i mimo ASCII), tah, restart, neplatné zprávy, opuštění, katalog; odmítnutí tahu mimo pořadí, cizího Převleku a Zrádce, `start` a „za všechny“ od nezakladatele; jména s HTML do 20 znaků beze změny, delší odmítnutá s 422 |
+| `tests/test_web.py` | `web/app.js` používá `innerHTML` jen s konstantou `KORUNA` |
 | `tests/test_zavislosti.py` | všechny řádky `requirements*.txt` (kromě `-r`) mají pevnou verzi `==` |
 
-Nepokryté (stav 2026-11-28): web (`web/`), zápis do Sálu slávy a expirace (KR-002), Převlek, Zrádce a Pokračovat přes server, příprava obrázků, sestavení obrazu.
+Nepokryté (stav 2026-11-29): chování webu v prohlížeči (`web/`), zápis do Sálu slávy a expirace (KR-002), příprava obrázků, sestavení obrazu.
+
+**Jména s HTML (KR-017, rozhodl vedoucí 2026-11-29):** zadání chtělo, aby `<script>alert(1)</script>` a `"><img src=x onerror=1>` prošly do stavu beze změny. Mají ale 25 a 23 znaků a limit jména je 20 ([SPECIFIKACE](../SPECIFIKACE.md) §4.2). Testuje se proto průchod zkrácených variant `<script>a()</script>` a `"><img onerror=1>` do lobby, hry, záznamů i souboru místnosti a zvlášť to, že server obě původní jména odmítne s 422. Limit se nemění.
 
 ## Audit závislostí
 2026-11-29: `pip-audit` nad všemi 29 pevnými verzemi z `requirements*.txt` nenašel žádnou známou zranitelnost [spuštěno].

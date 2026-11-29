@@ -47,9 +47,9 @@ Hra není portál. Z `self_hosting/docs/portaly/` platí principy z BEZPECNOST a
 
 | Oblast | Platí? | Stav v projektu |
 |---|---|---|
-| BEZPECNOST §1 escapování | ano | web vkládá data jako text (`h()`, `textContent`) [kód], test KR-017 |
+| BEZPECNOST §1 escapování | ano | web vkládá data jako text (`h()`, `textContent`) [kód], `innerHTML` jen s konstantou [test `tests/test_web.py`] |
 | BEZPECNOST §4 tokeny | ano, bez hesel | token hráče `token_urlsafe(16)`, porovnání `compare_digest` nad bajty v UTF-8, i pro token s diakritikou [test `test_token_mimo_ascii_dopadne_jako_cizi`]; návratový klíč s hashem, platností a jedním použitím KR-008 |
-| BEZPECNOST §5 autorizace | ano | engine hlídá tah a volbu, server zakladatele [kód]; testy odmítnutí KR-017 |
+| BEZPECNOST §5 autorizace | ano | engine hlídá tah a volbu, server zakladatele [kód]; odmítnutí přes WebSocket [test `tests/test_server.py`] |
 | BEZPECNOST §10 logy | ano | dnes token a IP v přístupovém logu uvicornu → KR-015 |
 | BEZPECNOST §13 závislosti | ano | přímé i nepřímé závislosti mají pevnou verzi (`==`) [kód], test `tests/test_zavislosti.py` |
 | BEZPECNOST §9 provoz kontejneru | ano | kontejner běží jako root, obraz obsahuje podklady bez licence (font Canterbury) → KR-025 |
