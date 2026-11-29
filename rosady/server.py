@@ -37,6 +37,8 @@ MAX_STARI_MISTNOSTI = 14 * 24 * 3600
 ZNAKY_KODU = "ABCDEFGHJKLMNPQRSTUVWXYZ"  # bez I a O, at se nepletou s 1 a 0
 # řídicí a formátovací znaky Unicode se ze jména mažou (SPECIFIKACE §4.2)
 NEVIDITELNE_KATEGORIE = ("Cc", "Cf")
+# nejdelší zpráva od hráče v bajtech (SPECIFIKACE §6, návrh hodnoty, KR-016)
+MAX_BAJTU_ZPRAVY = 4096
 
 log = logging.getLogger("rosady")
 
@@ -184,6 +186,14 @@ def ocisti_jmeno(jmeno):
     return jmeno
 
 
+async def precti_zpravu(websocket: WebSocket):
+    """Přečte textovou zprávu hráče; delší než limit odmítne dřív, než ji rozebere."""
+    text = await websocket.receive_text()
+    if len(text.encode("utf-8")) > MAX_BAJTU_ZPRAVY:
+        raise ValueError("zpráva je delší než limit")
+    return json.loads(text)
+
+
 def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
                     priprav_obrazky=True):
     nastav_logy()
@@ -308,9 +318,9 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
         try:
             while True:
                 try:
-                    # KeyError: binarni zprava, ValueError: nevalidni JSON,
-                    # RecursionError: prilis hluboko vnoreny JSON
-                    zprava = await websocket.receive_json()
+                    # KeyError: binarni zprava, ValueError: dlouha zprava nebo
+                    # nevalidni JSON, RecursionError: prilis hluboko vnoreny JSON
+                    zprava = await precti_zpravu(websocket)
                     ja = mistnost.hrac_podle_tokenu(token)
                     if ja is None:
                         break
