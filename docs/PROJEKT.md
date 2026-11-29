@@ -99,6 +99,7 @@ Novější rozhodnutí nahrazuje starší.
 | 2026-11-29 | Milník M1: demo D1–D6 v náhledu ze staging znamená stav čeká na test; sloučení do main, trvalá instance a 2–3 partie až po stavu doladěno | Matouš (chat) |
 | 2026-11-29 | Demo D6: ručně se zkouší jen předání role zakladatele, převzetí po 10 minutách hlídá E2E test (KR-029) | Matouš (chat) |
 | 2026-11-29 | Návratový odkaz (KR-008) platí 24 hodin a jen jednou (uzavírá otevřenou otázku 2) | Matouš (chat) |
+| 2026-11-29 | Sál slávy náhledu (8204) se před testem M1 vyčistí smazáním volume náhledu; trvalé instance se to netýká | Matouš (chat) |
 
 ## Otevřené otázky pro Matouše
 Neblokují práci, vedoucí postupuje podle doporučení.
