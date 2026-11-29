@@ -5,6 +5,7 @@ import pytest
 
 from rosady.engine import KONEC, TAH, VOLBA, VYHODNOCENI, ChybaHry, Hra
 from rosady.karty import KARTY
+from tests.pomocne import nahodny_krok
 
 
 def nova_hra(pocet=3, seed=1):
@@ -170,19 +171,7 @@ def test_cela_hra_dobehne():
         while hra.faze != KONEC:
             kroky += 1
             assert kroky < 5000
-            if hra.faze == TAH:
-                otevrene = [s for s in range(pocet) if not hra.uzavrene[s]]
-                hra.vyloz(hra.na_tahu, rng.randrange(3), rng.choice(otevrene))
-            elif hra.faze == VOLBA:
-                hrac = hra.volba["hrac"]
-                if hra.volba["typ"] == "prevlek":
-                    hra.prevlek(hrac, rng.choice([None, 0, 1, 2]))
-                else:
-                    jine = [s for s in range(pocet) if s != hra.volba["sloupec"]]
-                    hra.zradce(hrac, rng.choice(jine + [None]))
-            elif hra.faze == VYHODNOCENI:
-                for hrac in range(pocet):
-                    hra.pokracovat(hrac)
+            nahodny_krok(hra, rng)
             # stav musi jit ulozit a nacist
             hra = Hra.ze_slovniku(json.loads(json.dumps(hra.do_slovniku())),
                                   rng=rng)
