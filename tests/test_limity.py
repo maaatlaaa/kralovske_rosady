@@ -1,7 +1,8 @@
 """
 Limity serveru a čištění jmen (SPECIFIKACE §4.2 a §6, oddíl Limity).
 
-Neviditelné znaky jsou v testech zapsané jako `\\u…`, aby byly v kódu vidět.
+Neviditelné a řídicí znaky jsou v testech zapsané escape sekvencemi
+(`\\u…`, `\\x…`, `\\t`, `\\n`), aby byly v kódu vidět.
 """
 
 import json
@@ -26,12 +27,12 @@ def jmena_v_mistnosti(c, kod):
 # ------------------------------------------------------------- čištění jmen
 
 @pytest.mark.parametrize("jmeno", [
-    "​",
-    "﻿­⁠",
+    "\u200b",
+    "\ufeff\u00ad\u2060",
     "\x00\x07\x7f\x9f",
-    "‮‎‍",
-    "​ ​",
-    " ​\t\x00 ",
+    "\u202e\u200e\u200d",
+    "\u200b \u200b",
+    " \u200b\t\x00 ",
 ], ids=["nulova_sirka", "formatovaci", "ridici", "smer_textu",
         "mezera_mezi_neviditelnymi", "smes_s_mezerami"])
 def test_jmeno_jen_z_neviditelnych_znaku_se_odmitne(slozka, jmeno):
@@ -52,13 +53,13 @@ def test_jmeno_jen_z_neviditelnych_znaku_se_odmitne(slozka, jmeno):
 @pytest.mark.parametrize("zadane, ulozene", [
     ("Ja\x00na", "Jana"),
     ("Ja\x07\x7fna", "Jana"),
-    ("Ja​na", "Jana"),
-    ("‮Jana﻿", "Jana"),
+    ("Ja\u200bna", "Jana"),
+    ("\u202eJana\ufeff", "Jana"),
     ("Jana\tNová", "Jana Nová"),
     ("Jana\nNová", "Jana Nová"),
-    ("​ Jana ​", "Jana"),
-    ("Jana ​ Nová", "Jana Nová"),
-    ("a" * 19 + "​", "a" * 19),
+    ("\u200b Jana \u200b", "Jana"),
+    ("Jana \u200b Nová", "Jana Nová"),
+    ("a" * 19 + "\u200b", "a" * 19),
 ], ids=["nulovy_znak", "ridici_uprostred", "nulova_sirka", "na_krajich",
         "tabulator_oddeluje", "novy_radek_oddeluje", "mezery_na_krajich",
         "dvojita_mezera", "dvacet_znaku"])
@@ -81,7 +82,7 @@ def test_neviditelny_znak_neobejde_kontrolu_stejneho_jmena(slozka):
     kod, _ = zaloz_hru(c, ["Jana"])
 
     odpoved = c.post(f"/api/mistnosti/{kod}/pripojit",
-                     json={"jmeno": "Ja​na"})
+                     json={"jmeno": "Ja\u200bna"})
 
     assert odpoved.status_code == 409
     assert jmena_v_mistnosti(c, kod) == ["Jana"]
