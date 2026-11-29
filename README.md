@@ -47,6 +47,10 @@ uvicorn rosady.server:vytvor_aplikaci --factory --reload --port 8000
 
 Při prvním spuštění se z obrázků v `zdroje/obrazky/karty_podklady` a z pozadí připraví zmenšené WebP verze do `data/obrazky`. Trvá to asi 20 sekund, pak se už jen používají.
 
+## Verze závislostí
+
+`requirements.txt` (běh aplikace) a `requirements-dev.txt` (testy) mají u všech balíčků pevnou verzi `==`, i u nepřímých. Hlídá to `tests/test_zavislosti.py`. Verze se mění jen vědomě: přepiš ji v souboru a spusť testy v čistém virtuálním prostředí. Nový nepřímý balíček doplň do stejného souboru. Že nějaký chybí, test nepozná, porovnej soubory s výstupem `pip freeze`.
+
 ## Testy
 
 - Lokálně: `python -m pytest`.

@@ -51,7 +51,7 @@ Hra není portál. Z `self_hosting/docs/portaly/` platí principy z BEZPECNOST a
 | BEZPECNOST §4 tokeny | ano, bez hesel | token hráče `token_urlsafe(16)`, porovnání `compare_digest` nad bajty v UTF-8, i pro token s diakritikou [test `test_token_mimo_ascii_dopadne_jako_cizi`]; návratový klíč s hashem, platností a jedním použitím KR-008 |
 | BEZPECNOST §5 autorizace | ano | engine hlídá tah a volbu, server zakladatele [kód]; testy odmítnutí KR-017 |
 | BEZPECNOST §10 logy | ano | dnes token a IP v přístupovém logu uvicornu → KR-015 |
-| BEZPECNOST §13 závislosti | ano | verze nejsou pinované (`>=`), runner instaluje při každém běhu nejnovější → KR-022 |
+| BEZPECNOST §13 závislosti | ano | přímé i nepřímé závislosti mají pevnou verzi (`==`) [kód], test `tests/test_zavislosti.py` |
 | BEZPECNOST §9 provoz kontejneru | ano | kontejner běží jako root, obraz obsahuje podklady bez licence (font Canterbury) → KR-025 |
 | BEZPECNOST §15 limity | ano | velikost zprávy WS, počet místností → KR-016; založení s neplatným jménem místnost nevytvoří [test `test_zalozeni_s_neplatnym_jmenem_nevytvori_mistnost`] |
 | BEZPECNOST §2, §3, §6, §7, §11 | ne | není SQL, formuláře s cookies, přesměrování, upload ani e-maily. CSRF nehrozí: identita je token v těle a URL, ne cookie. |
