@@ -47,14 +47,14 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
    - Zakladatel může pokračovat za všechny. Nové kolo začne, až potvrdí všichni.
 6. **Konec hry a Sál slávy.**
    - Po 6. kole ukáže web konečné pořadí.
-   - Server zapíše jeden záznam do `data/sal_slavy.json` (jen jednou, příznak `zapsano_do_salu`).
+   - Server zapíše jeden záznam do `data/sal_slavy.json` (jen jednou, příznak `zapsano_do_salu`) [test `test_dohrana_hra_je_v_sali_slavy_s_poradim_a_body`, `test_opakovane_ulozeni_zaznam_v_sali_slavy_nezdvoji`, `test_po_restartu_se_zaznam_v_sali_slavy_nezdvoji`].
    - Web na úvodní stránce ukazuje počty vítězství a odehrané hry (`GET /api/sal-slavy`).
 7. **Návrat po výpadku na stejném zařízení.**
    - Při ztrátě spojení web ukáže pruh *odpojeno* a znovu se připojuje s prodlevou 1 s, zdvojovanou až na 15 s.
    - Po zavření okna hráč otevře stránku a v seznamu **Moje hry** klikne *Pokračovat*.
    - Server pozná hráče podle tokenu. Stav hry se po restartu serveru načte z `data/` [test `test_tah_a_ulozeni_po_restartu`].
 8. **Opuštění lobby.** Hráč klikne *Opustit*. Server ho odebere, zavře jeho spojení a místnost bez hráčů smaže. Rozehranou hru opustit nejde.
-9. **Neaktivní místnost.** Místnost, která se 14 dní nezměnila, se smaže při dalším startu serveru [kód `Uloziste._nacti`].
+9. **Neaktivní místnost.** Místnost, která se 14 dní nezměnila, se smaže při dalším startu serveru [kód `Uloziste._nacti`] [test `test_neaktivni_mistnost_se_pri_nacteni_smaze`].
 
 ### Nově v M1
 10. **Návrat z jiného zařízení** [KR-008].
@@ -82,7 +82,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 | | Scénář | Dnes |
 |---|---|---|
 | D1 | Založení a pozvání | funguje, chybí pole s odkazem na `http://` [KR-020] |
-| D2 | Partie do konce a Sál slávy | funguje, čas v Sálu slávy je UTC [KR-025], chybí testy [KR-002, KR-005] |
+| D2 | Partie do konce a Sál slávy | funguje, čas v Sálu slávy je UTC [KR-025], chybí testy [KR-005] |
 | D3 | Výpadek a restart | funguje, poškozený soubor místnosti nesmí shodit start [KR-021] |
 | D4 | Návrat z jiného zařízení | chybí [KR-008] |
 | D5 | Zakladatel odebere hráče a ukončí hru | chybí [KR-018] |
@@ -266,7 +266,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 - **Zálohy:** nedělají se (rozhodnutí 2026-11-28). Ztráta `data/` znamená ztrátu rozehraných her a Sálu slávy.
 - **Osobní údaje:** jen jména, která hráči sami zadají. Žádné účty, e-maily, analytika ani cookies.
 - **Prohlížeče:** současné prohlížeče na PC a tabletu. CSS používá `container-type`, `color-mix` a `<dialog>`, takže prohlížeč musí být zhruba z roku 2023 nebo novější (odhad). Mobil se zatím neladí.
-- **Spolehlivost:** restart serveru hru nepřeruší. Poškozený soubor místnosti nesmí zabránit startu [KR-021].
+- **Spolehlivost:** restart serveru hru nepřeruší. Poškozený soubor místnosti nesmí zabránit startu: prázdný, useknutý, textový nebo ne-UTF-8 soubor server přeskočí [test `test_poskozeny_soubor_mistnosti_server_preskoci`], ostatní případy [KR-021].
 
 ## 7. Mimo rozsah
 - Mobilní úpravy plochy (KR-009) a instalace na plochu (KR-010).

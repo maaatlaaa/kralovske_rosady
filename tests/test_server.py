@@ -1,11 +1,16 @@
 import copy
 import json
+import random
+import time
+from datetime import datetime
 
 import pytest
 from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
-from rosady.server import vytvor_aplikaci
+from rosady.engine import KONEC, Hra
+from rosady.server import MAX_STARI_MISTNOSTI, vytvor_aplikaci
+from tests.pomocne import nahodny_krok
 
 
 @pytest.fixture
@@ -366,6 +371,158 @@ def test_prilis_dlouhe_jmeno_s_html_se_odmitne(slozka, jmeno):
     assert set(uloziste.mistnosti) == {kod}
     assert set(slozka_mistnosti.iterdir()) == soubory_pred, "přibyl soubor"
     assert snimek_mistnosti(c, slozka, kod) == pred
+
+
+# ------------------------------------------ Sál slávy (SPECIFIKACE §2, §3.3)
+
+# seed, při kterém se konečné pořadí liší od pořadí v lobby
+SEED_PARTIE = 1
+JMENA_PARTIE = ["Alfa", "Beta", "Gama", "Delta"]
+
+
+def rozehrana_mistnost(c):
+    """Založí místnost se hrou se seedem a uloží ji ještě před prvním tahem."""
+    kod, _ = zaloz_hru(c, JMENA_PARTIE)
+    uloziste = c.app.state.uloziste
+    mistnost = uloziste.mistnosti[kod]
+    mistnost.hra = Hra(JMENA_PARTIE, rng=random.Random(SEED_PARTIE))
+    uloziste.uloz(mistnost)
+    return mistnost
+
+
+def dohraj(hra):
+    """Dohraje hru náhodnými platnými tahy se seedem."""
+    rng = random.Random(SEED_PARTIE)
+    for _ in range(5000):
+        if hra.faze == KONEC:
+            return
+        nahodny_krok(hra, rng)
+    pytest.fail("hra se nedohrála")
+
+
+def soubor_mistnosti(slozka, kod):
+    return slozka / "data" / "mistnosti" / f"{kod}.json"
+
+
+def test_dohrana_hra_je_v_sali_slavy_s_poradim_a_body(slozka):
+    c = klient(slozka)
+    mistnost = rozehrana_mistnost(c)
+    assert c.get("/api/sal-slavy").json() == [], "zapsala se rozehraná hra"
+
+    hra = mistnost.hra
+    dohraj(hra)
+    c.app.state.uloziste.uloz(mistnost)
+
+    zaznamy = c.get("/api/sal-slavy").json()
+    assert len(zaznamy) == 1
+    assert set(zaznamy[0]) == {"datum", "poradi"}
+    # čas ani zónu test neověřuje, jen formát
+    datetime.strptime(zaznamy[0]["datum"], "%Y-%m-%d %H:%M")
+
+    body = {jmeno: hra.skore(i) for i, jmeno in enumerate(JMENA_PARTIE)}
+    poradi = zaznamy[0]["poradi"]
+    assert poradi == [{"jmeno": JMENA_PARTIE[p["hrac"]], "body": p["body"]}
+                      for p in hra.poradi]
+    assert {p["jmeno"]: p["body"] for p in poradi} == body
+    assert [p["body"] for p in poradi] == sorted(body.values(), reverse=True)
+    # jinak by test nepoznal záznam zapsaný v pořadí z lobby
+    assert [p["jmeno"] for p in poradi] != JMENA_PARTIE
+
+
+def test_opakovane_ulozeni_zaznam_v_sali_slavy_nezdvoji(slozka):
+    c = klient(slozka)
+    mistnost = rozehrana_mistnost(c)
+    dohraj(mistnost.hra)
+    uloziste = c.app.state.uloziste
+    uloziste.uloz(mistnost)
+    zaznamy = c.get("/api/sal-slavy").json()
+    assert len(zaznamy) == 1
+
+    uloziste.uloz(mistnost)
+    uloziste.uloz(mistnost)
+
+    assert c.get("/api/sal-slavy").json() == zaznamy
+    ulozeno = json.loads(soubor_mistnosti(slozka, mistnost.kod)
+                         .read_text("utf-8"))
+    assert ulozeno["zapsano_do_salu"] is True
+
+
+def test_po_restartu_se_zaznam_v_sali_slavy_nezdvoji(slozka):
+    c = klient(slozka)
+    mistnost = rozehrana_mistnost(c)
+    dohraj(mistnost.hra)
+    # restart hned po prvním uložení: příznak zapsano_do_salu už musí být
+    # na disku, žádné další uložení ho nedoplní
+    c.app.state.uloziste.uloz(mistnost)
+    zaznamy = c.get("/api/sal-slavy").json()
+    assert len(zaznamy) == 1
+
+    c2 = klient(slozka)
+    assert c2.get("/api/sal-slavy").json() == zaznamy
+    nactena = c2.app.state.uloziste.mistnosti[mistnost.kod]
+    assert nactena.hra.faze == KONEC
+    assert nactena.zapsano_do_salu is True
+
+    c2.app.state.uloziste.uloz(nactena)
+    assert c2.get("/api/sal-slavy").json() == zaznamy
+    assert klient(slozka).get("/api/sal-slavy").json() == zaznamy
+
+
+# --------------------------- načtení místností (SPECIFIKACE §2 scénář 9, §6)
+
+def nastav_stari(slozka, kod, stari):
+    """Přepíše v souboru místnosti čas poslední změny na `stari` sekund zpět."""
+    soubor = soubor_mistnosti(slozka, kod)
+    data = json.loads(soubor.read_text("utf-8"))
+    data["zmeneno"] = time.time() - stari
+    soubor.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+
+
+def test_neaktivni_mistnost_se_pri_nacteni_smaze(slozka):
+    c = klient(slozka)
+    stara, _ = zaloz_hru(c, ["A"])
+    cerstva, _ = zaloz_hru(c, ["B"])
+    # minuta rezervy na obě strany hranice, ať test nezávisí na rychlosti
+    nastav_stari(slozka, stara, MAX_STARI_MISTNOSTI + 60)
+    nastav_stari(slozka, cerstva, MAX_STARI_MISTNOSTI - 60)
+
+    c2 = klient(slozka)
+
+    assert set(c2.app.state.uloziste.mistnosti) == {cerstva}
+    assert not soubor_mistnosti(slozka, stara).exists()
+    assert soubor_mistnosti(slozka, cerstva).is_file()
+    assert c2.post(f"/api/mistnosti/{stara}/pripojit",
+                   json={"jmeno": "C"}).status_code == 404
+    assert c2.post(f"/api/mistnosti/{cerstva}/pripojit",
+                   json={"jmeno": "C"}).status_code == 200
+
+
+# platný JSON nečekaného tvaru sem nepatří, řeší ho KR-021
+@pytest.mark.parametrize("obsah", [
+    b"tohle neni json",
+    b"",
+    b'{"kod": "IIII", "hraci": [{"jme',
+    b"\xff\xfe\x00",
+], ids=["text", "prazdny", "useknuty", "neni_utf8"])
+def test_poskozeny_soubor_mistnosti_server_preskoci(slozka, obsah):
+    c = klient(slozka)
+    dobre = {}
+    for jmeno in ["A", "B", "C"]:
+        kod, tokeny = zaloz_hru(c, [jmeno])
+        dobre[kod] = tokeny[0]
+    # I v kódech místností není, takže se nesrazí s žádnou platnou
+    poskozeny = soubor_mistnosti(slozka, "IIII")
+    poskozeny.write_bytes(obsah)
+
+    c2 = klient(slozka)
+
+    assert c2.get("/health").json() == {"ok": True}
+    assert set(c2.app.state.uloziste.mistnosti) == set(dobre)
+    for kod, token in dobre.items():
+        with c2.websocket_connect(f"/ws/{kod}?token={token}") as ws:
+            assert posledni_stav(ws)["kod"] == kod
+    # přeskočený soubor se nesmaže ani nepřepíše, správce ho může opravit
+    assert poskozeny.read_bytes() == obsah
 
 
 def test_katalog_a_index(slozka):
