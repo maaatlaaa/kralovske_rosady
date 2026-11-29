@@ -53,3 +53,8 @@ Moduly, jejich API a kam patří nový kód: [docs/ARCHITEKTURA.md](docs/ARCHITE
 - Úkoly orchestrátoru `KR-xxx`, commit k úkolu začíná jeho ID (`KR-014: …`). Starší commity mají `T-xxx`.
 - Změna chování popsaného ve SPECIFIKACE nebo README se v dokumentaci opraví ve stejné změně.
 - Pravidla hry jsou v `README.md` (oddíl Pravidla) a v `rosady/engine.py`, hlídají je `tests/test_engine.py` a `tests/test_nejednoznacna_pravidla.py`. Jinde se nepřepisují, jen odkazují. Jejich změna vyžaduje rozhodnutí Matouše a test v `tests/`.
+
+## Úkoly a ruční session
+- Fronta úkolů není v repu: `/srv/projects/_state/kralovske_rosady/TASKS.md`, stav a otázky pro Matouše `/srv/projects/_state/kralovske_rosady/STATUS.md`. Soubory jen čti, nikdy je neupravuj přímo.
+- Session na serveru (otevřená z přehledu) používá nástroje v `/srv/projects/_master/tools/`: `tasks-edit kralovske_rosady` (`--export` kopie, úprava, `--from … -m …`; tak se úkol posune nebo označí `[done]`), `staging-edit kralovske_rosady -m … -- <příkaz>` (změna ve `staging`), `record-decision kralovske_rosady "<rozhodnutí>"` (rozhodnutí Matouše do briefu, `--question <ID>` uzavře otázku), `merge-task kralovske_rosady <ID>` (sloučení větve workera po kontrole). Z MacBooku totéž přes `ssh server`.
+- Úkol označený „session s Matoušem“ dělá session, ne worker. Worker tyhle nástroje nepoužívá, má vlastní zadání od orchestrátoru.
