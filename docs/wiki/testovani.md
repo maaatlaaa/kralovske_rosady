@@ -11,7 +11,8 @@
 | `tests/test_engine.py` | pravidla karet, vyhodnocení, skóre, 60 náhodných celých her včetně uložení a načtení |
 | `tests/test_nejednoznacna_pravidla.py` | rozhodnutí, která originální pravidla neříkají (README), včetně toho, že po `start` je na tahu zakladatel |
 | `tests/test_server.py` | lobby, založení s neplatným jménem, cizí token (i mimo ASCII), tah, restart, neplatné zprávy, opuštění, katalog; odmítnutí tahu mimo pořadí, cizího Převleku a Zrádce, `start` a „za všechny“ od nezakladatele; jména s HTML do 20 znaků beze změny, delší odmítnutá s 422; Sál slávy (jeden záznam s pořadím a body, bez zdvojení po opakovaném uložení i po restartu), smazání neaktivní místnosti při načtení, přeskočení souboru s nevalidním JSON |
-| `tests/pomocne.py` | sdílený náhodný platný krok hry pro testy (bez vlastních testů) |
+| `tests/test_demo.py` | E2E scénáře dema M1 D1–D3 ([SPECIFIKACE](../SPECIFIKACE.md) §2a) přes REST a WebSocket: lobby se 4 hráči, partie 2–4 hráčů do konce (skryté karty, Převlek, Zrádce, *Pokračovat* za sebe i za všechny, Sál slávy), restart uprostřed kola. Karty se rozdávají s pevným seedem. D4–D6 doplní KR-029 |
+| `tests/pomocne.py`, `tests/conftest.py` | sdílené pomůcky testů: náhodný platný krok enginu, testovací klient, založení hry, čtení stavu, dočasná složka s daty (bez vlastních testů) |
 | `tests/test_web.py` | `web/app.js` používá `innerHTML` jen s konstantou `KORUNA` |
 | `tests/test_zavislosti.py` | všechny řádky `requirements*.txt` (kromě `-r`) mají pevnou verzi `==` |
 
