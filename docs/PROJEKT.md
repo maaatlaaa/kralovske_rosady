@@ -96,6 +96,7 @@ Novější rozhodnutí nahrazuje starší.
 | 2026-11-28 | Úkoly M1 (KR-011, KR-013 až KR-022, KR-024, KR-025, KR-002, KR-005, KR-008) schválené do [todo]; KR-003, KR-009, KR-010 a KR-023 zůstávají [proposed] | Matouš (chat) |
 | 2026-11-28 | Licence nové grafiky (M2): jako doložená licence se počítají ChatGPT, Bing Image Creator i lokální modely z POVOLENE_MODELY; u každého obrázku se zapíše nástroj a datum vzniku | Matouš (chat) |
 | 2026-11-28 | Kontejner běží s časovou zónou Europe/Prague (data v Sálu slávy v místním čase), součást KR-025 | Matouš (chat) |
+| 2026-11-29 | Milník M1: demo D1–D6 v náhledu ze staging znamená stav čeká na test; sloučení do main, trvalá instance a 2–3 partie až po stavu doladěno | Matouš (chat) |
 
 ## Otevřené otázky pro Matouše
 Neblokují práci, vedoucí postupuje podle doporučení.
