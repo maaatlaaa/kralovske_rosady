@@ -326,14 +326,28 @@ def test_jmeno_s_html_projde_do_stavu_jako_text(slozka):
     stav = proved_akci(c, kod, tokeny[0], {"akce": "start"})
     assert [h["jmeno"] for h in stav["hraci"]] == JMENA_S_HTML
     assert [h["jmeno"] for h in stav["hra"]["hraci"]] == JMENA_S_HTML
-    assert (f"Začíná 1. kolo, první hraje {JMENA_S_HTML[0]}."
-            in stav["hra"]["zaznamy"])
+
+    # každý vyloží do jiného sloupce, aby se obě jména dostala do záznamů
+    for hrac, token in enumerate(tokeny):
+        stav = proved_akci(c, kod, token,
+                           {"akce": "vyloz", "karta": 0, "sloupec": hrac})
+    ocekavane_zaznamy = [
+        f"Začíná 1. kolo, první hraje {JMENA_S_HTML[0]}.",
+        f"{JMENA_S_HTML[0]} vyložil(a) kartu do sloupce 1.",
+        f"{JMENA_S_HTML[1]} vyložil(a) kartu do sloupce 2.",
+    ]
+    for zaznam in ocekavane_zaznamy:
+        assert zaznam in stav["hra"]["zaznamy"]
 
     soubor = slozka / "data" / "mistnosti" / f"{kod}.json"
     ulozeno = json.loads(soubor.read_text("utf-8"))
     assert [h["jmeno"] for h in ulozeno["hraci"]] == JMENA_S_HTML
+    assert [h["jmeno"] for h in ulozeno["hra"]["hraci"]] == JMENA_S_HTML
+    for zaznam in ocekavane_zaznamy:
+        assert zaznam in ulozeno["hra"]["zaznamy"]
 
 
+# původní jména ze zadání mají 25 a 23 znaků, limit je 20 (SPECIFIKACE §4.2)
 @pytest.mark.parametrize("jmeno", [
     "<script>alert(1)</script>",
     '"><img src=x onerror=1>',
@@ -343,11 +357,14 @@ def test_prilis_dlouhe_jmeno_s_html_se_odmitne(slozka, jmeno):
     kod, _ = zaloz_hru(c, ["A"])
     uloziste = c.app.state.uloziste
     pred = snimek_mistnosti(c, slozka, kod)
+    slozka_mistnosti = slozka / "data" / "mistnosti"
+    soubory_pred = set(slozka_mistnosti.iterdir())
 
     assert c.post("/api/mistnosti", json={"jmeno": jmeno}).status_code == 422
     assert c.post(f"/api/mistnosti/{kod}/pripojit",
                   json={"jmeno": jmeno}).status_code == 422
     assert set(uloziste.mistnosti) == {kod}
+    assert set(slozka_mistnosti.iterdir()) == soubory_pred, "přibyl soubor"
     assert snimek_mistnosti(c, slozka, kod) == pred
 
 

@@ -246,7 +246,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   - kód místnosti má 4 znaky, místnost se smaže po 14 dnech nečinnosti,
   - jméno má 1–20 znaků.
 - **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Odmítnutí tahu mimo pořadí, cizí volby, `start` a `za_vsechny` od nezakladatele hlídá `tests/test_server.py` [test].
-- **Escapování** (BEZPECNOST §1): jména hráčů a záznamy se ve webu vkládají jen jako text (`h()`, `textContent`). `innerHTML` se smí použít jen pro konstanty z kódu (dnes `KORUNA`) [test `tests/test_web.py`]. Seznam povolených použití v testu smí jen klesat. Server jména neescapuje a posílá je jako text [test `test_jmeno_s_html_projde_do_stavu_jako_text`].
+- **Escapování** (BEZPECNOST §1): jména hráčů a záznamy se ve webu vkládají jen jako text (`h()`, `textContent`). `innerHTML` se smí použít jen pro konstanty z kódu (dnes `KORUNA`) [test `tests/test_web.py`]. Seznam povolených použití v testu smí jen klesat. Server jména neescapuje a posílá je jako text [test `test_jmeno_s_html_projde_do_stavu_jako_text`]. Odchylka od zadání KR-017 (rozhodl vedoucí 2026-11-29): ukázková jména `<script>alert(1)</script>` (25 znaků) a `"><img src=x onerror=1>` (23 znaků) do stavu projít nemůžou, protože jméno má nejvýš 20 znaků (§4.2). Průchod beze změny se proto testuje na zkrácených variantách `<script>a()</script>` a `"><img onerror=1>` (lobby, hra, záznamy, soubor místnosti) a u obou původních jmen se testuje odmítnutí s 422 [test `test_prilis_dlouhe_jmeno_s_html_se_odmitne`].
 
 ## 6. Nefunkční požadavky
 - **Kde běží:**
