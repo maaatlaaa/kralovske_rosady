@@ -54,7 +54,7 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
    - Po zavření okna hráč otevře stránku a v seznamu **Moje hry** klikne *Pokračovat*.
    - Server pozná hráče podle tokenu. Stav hry se po restartu serveru načte z `data/` [test `test_tah_a_ulozeni_po_restartu`].
 8. **Opuštění lobby.** Hráč klikne *Opustit*. Server ho odebere, zavře jeho spojení a místnost bez hráčů smaže. Rozehranou hru opustit nejde.
-9. **Neaktivní místnost.** Místnost, která se 14 dní nezměnila, se smaže při dalším startu serveru [kód `Uloziste._nacti`] [test `test_neaktivni_mistnost_se_pri_nacteni_smaze`].
+9. **Neaktivní místnost.** Místnost, která se 14 dní nezměnila, se smaže při dalším startu serveru [kód `Uloziste._nacti`] [test `test_neaktivni_mistnost_se_pri_nacteni_smaze`], nebo dřív, když někdo zakládá novou hru [kód `Uloziste.nova_mistnost`] [test `test_stara_mistnost_uvolni_misto`]. Hráč, který má v tu chvíli smazanou hru otevřenou, se to dozví při další akci: dostane `neplatne` a hru zapomene [test `test_akce_ve_smazane_mistnosti_ji_neobnovi`].
 
 ### Nově v M1
 10. **Návrat z jiného zařízení** [KR-008].
@@ -178,7 +178,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 |---|---|---|---|
 | `GET /api/katalog` | – | `{karty: {název: {soubor, hodnota, kdy, kratky, popis}}, kategorie: {název: {barva, soubor, specialista}}, barvy: [{nazev, hex, popis}], bonus_specialisty}` | – |
 | `GET /api/sal-slavy` | – | pole záznamů 3.3 | – |
-| `POST /api/mistnosti` | `{jmeno}` | `{kod, token}` | 400 prázdné jméno, 422 délka; [KR-016] 503 při plném serveru |
+| `POST /api/mistnosti` | `{jmeno}` | `{kod, token}` | 400 prázdné jméno, 422 délka, 503 „Na serveru je moc rozehraných her, zkus to později.“ (§6 Limity) |
 | `POST /api/mistnosti/{kod}/pripojit` | `{jmeno}` | `{kod, token}`, všem se rozešle stav | 404 kód neexistuje, 409 hra začala / plno / jméno je obsazené, 400, 422 |
 | `POST /api/mistnosti/{kod}/navrat` | `{klic}` | [KR-008] `{kod, token, jmeno}` | 404 „Odkaz neplatí. Požádej zakladatele o nový.“ |
 | `GET /health` | – | `{"ok": true}` (Docker `HEALTHCHECK`) | – |
@@ -187,12 +187,16 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 | `GET /obrazky/…` | – | `ilustrace/<soubor>.webp`, `znaky/<soubor>.webp`, `pozadi.webp` z `OBRAZKY_DIR` | – |
 
 - Kód místnosti se v cestě porovnává bez ohledu na velikost písmen.
-- Jméno se ořízne a vnitřní mezery se sloučí. Musí mít 1–20 znaků. [KR-016] navíc odstraní řídicí a neviditelné znaky (Unicode Cc a Cf).
+- Jméno se ořízne a vnitřní mezery se sloučí. Pak se z něj smažou řídicí a neviditelné znaky (Unicode kategorie Cc a Cf) a mezery, které po nich zbyly, se znovu oříznou a sloučí [test `test_z_jmena_se_smazou_neviditelne_znaky`]. Tabulátor a konec řádku se berou jako mezera.
+- Musí zůstat 1–20 znaků, jinak 400 „Zadej jméno.“ [test `test_jmeno_jen_z_neviditelnych_znaku_se_odmitne`]. Horní mez hlídá už validace těla nad zadaným textem před očištěním: víc než 20 znaků (i neviditelných nebo mezer) nebo prázdný řetězec je 422 [kód `Jmeno`].
+- Stejnost jmen v místnosti se porovnává až po očištění [test `test_neviditelny_znak_neobejde_kontrolu_stejneho_jmena`].
+- Smazání znaků Cf rozloží složené emoji (spojka U+200D) na jednotlivé obrázky.
 - `POST /api/mistnosti` ověří jméno dřív, než místnost vznikne. Po odmítnutém založení nepřibude místnost v paměti ani soubor [test `test_zalozeni_s_neplatnym_jmenem_nevytvori_mistnost`].
 
 ### 4.3 WebSocket `/ws/{kod}?token=<token>` [kód `soket`, `proved`]
 **Připojení:**
 - Neznámá místnost nebo cizí token: server pošle `{"typ": "neplatne", "zprava": …}` a zavře spojení [test `test_cizi_token_neprojde`]. Web hru zapomene a vrátí se na úvod.
+- Stejně dopadne akce v místnosti, která se mezitím smazala jako neaktivní (§2, scénář 9). Soubor místnosti se neobnoví [test `test_akce_ve_smazane_mistnosti_ji_neobnovi`].
 - Token s jiným než ASCII znakem (`?token=č`) je cizí token jako každý jiný. Porovnává se `secrets.compare_digest` nad bajty v UTF-8 [test `test_token_mimo_ascii_dopadne_jako_cizi`].
 - Platný token: spojení se přidá k hráči (víc zařízení najednou jde) a všem se rozešle stav.
 
@@ -201,10 +205,10 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 |---|---|---|
 | `stav` | `stav`: pohled 4.4 pro adresáta | po připojení, odpojení a každé úspěšné akci, všem připojeným |
 | `chyba` | `zprava`: text pro hráče | jen odesílateli neplatné akce; spojení zůstává [test `test_neplatna_zprava_neshodi_spojeni`] |
-| `neplatne` | `zprava` | token neplatí; [KR-018] odebrání, ukončení hry; [KR-008] starý token po návratu |
+| `neplatne` | `zprava` | token neplatí nebo je místnost smazaná; [KR-018] odebrání, ukončení hry; [KR-008] starý token po návratu |
 | `navrat` | [KR-008] `hrac`, `odkaz` | jen zakladateli po vydání odkazu |
 
-**Zprávy klienta:** JSON objekt s polem `akce`. Jiný tvar nebo nevalidní JSON vrátí `chyba` „Neplatná akce.“.
+**Zprávy klienta:** JSON objekt s polem `akce`. Jiný tvar, nevalidní JSON nebo zpráva delší než 4096 bajtů (§6 Limity) vrátí `chyba` „Neplatná akce.“.
 
 | `akce` | Pole | Kdo a kdy |
 |---|---|---|
@@ -244,6 +248,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 - **Konstanty** (`rosady/karty.py`, `rosady/engine.py`, `rosady/server.py`):
   - 2–6 hráčů, 6 kol, 3 karty v ruce, bonus specialisty 12,
   - kód místnosti má 4 znaky, místnost se smaže po 14 dnech nečinnosti,
+  - nejvýš 50 místností najednou, zpráva WebSocketu nejvýš 4096 bajtů,
   - jméno má 1–20 znaků.
 - **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Odmítnutí tahu mimo pořadí, cizí volby, `start` a `za_vsechny` od nezakladatele hlídá `tests/test_server.py` [test].
 - **Escapování** (BEZPECNOST §1): jména hráčů a záznamy se ve webu vkládají jen jako text (`h()`, `textContent`). `innerHTML` se smí použít jen pro konstanty z kódu (dnes `KORUNA`) [test `tests/test_web.py`]. Seznam povolených použití v testu smí jen klesat. Server jména neescapuje a posílá je jako text [test `test_jmeno_s_html_projde_do_stavu_jako_text`]. Odchylka od zadání KR-017 (rozhodl vedoucí 2026-11-29): ukázková jména `<script>alert(1)</script>` (25 znaků) a `"><img src=x onerror=1>` (23 znaků) do stavu projít nemůžou, protože jméno má nejvýš 20 znaků (§4.2). Průchod beze změny se proto testuje na zkrácených variantách `<script>a()</script>` a `"><img onerror=1>` (lobby, hra, záznamy, soubor místnosti) a u obou původních jmen se testuje odmítnutí s 422 [test `test_prilis_dlouhe_jmeno_s_html_se_odmitne`].
@@ -256,10 +261,12 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   Postup je ve [wiki/nasazeni.md](wiki/nasazeni.md).
 - **Přístup:** jen tailnet. Žádné veřejné adresy ani Funnel.
 - **Objem:** jednotky současně rozehraných her. Stav je v paměti procesu, proto běží jeden proces uvicornu (žádné workery navíc).
-- **Limity** [KR-016] (BEZPECNOST §15, návrh hodnot):
-  - zpráva WebSocketu nejvýš 4096 bajtů, delší dostane `chyba`,
-  - nejvýš 50 místností najednou, další založení vrátí 503 „Na serveru je moc rozehraných her, zkus to později.“,
-  - před kontrolou limitu se smažou místnosti, které se 14 dní nezměnily (dnes jen při startu, scénář 9). Jinak by dohrané hry, které se nemažou, limit po čase zaplnily (návrh).
+- **Limity** (BEZPECNOST §15, návrh hodnot, konstanty `MAX_BAJTU_ZPRAVY` a `MAX_MISTNOSTI` v `rosady/server.py`):
+  - zpráva WebSocketu nejvýš 4096 bajtů (v UTF-8), delší dostane `chyba` „Neplatná akce.“, nic se neprovede a spojení zůstane [test `test_dlouha_zprava_se_odmitne_a_dalsi_tah_projde`, `test_zprava_dlouha_presne_jako_limit_projde`],
+  - zprávu nad 16 MiB odmítne už uvicorn (výchozí `--ws-max-size`) a spojení zavře s kódem 1009 [spuštěno 2026-11-29: uvicorn 0.55.0]; web se pak sám připojí znovu,
+  - nejvýš 50 místností najednou (počítají se i lobby a dohrané hry), další založení vrátí 503 „Na serveru je moc rozehraných her, zkus to později.“ [test `test_mistnost_nad_limit_se_nezalozi`]. Připojení do existující místnosti limit neomezuje,
+  - před kontrolou limitu se smažou místnosti, které se 14 dní nezměnily (stejné pravidlo jako při startu, scénář 9). Jinak by dohrané hry, které se samy nemažou, limit po čase zaplnily [test `test_stara_mistnost_uvolni_misto`],
+  - limit podle IP adresy není.
 - **Logy** (BEZPECNOST §10, NALEZY N-012):
   - log neobsahuje tokeny, návratové klíče, IP adresy ani jména hráčů [test `test_vystup_serveru_neobsahuje_token_ip_ani_jmeno`, `test_log_pri_hre_neobsahuje_token_ani_jmeno`],
   - aplikace (logger `rosady`) píše s časem a úrovní jen události místnosti: založení, start, konec hry, smazání a chybu načtení, vždy s kódem místnosti. U chyby načtení je navíc jen druh výjimky, ne její text [test `tests/test_logy.py`],

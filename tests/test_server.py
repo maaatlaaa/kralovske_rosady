@@ -160,11 +160,14 @@ def test_tah_a_ulozeni_po_restartu(slozka):
     '{"akce": "vyloz", "karta": "a"}',
     '{"akce": "vyloz", "karta": Infinity, "sloupec": 0}',
     "[" * 100_000,
+    # vnoření, které se ještě vejde do limitu délky zprávy
+    "[" * 4096,
     "tohle neni json",
     "",
     b'{"akce": "start"}',
 ], ids=["pole", "retezec", "cislo", "null", "spatna_karta", "nekonecno",
-        "hluboke_vnoreni", "nevalidni_json", "prazdny_text", "binarni"])
+        "hluboke_vnoreni", "vnoreni_do_limitu", "nevalidni_json",
+        "prazdny_text", "binarni"])
 def test_neplatna_zprava_neshodi_spojeni(slozka, data):
     c = klient(slozka)
     kod, tokeny = zaloz_hru(c, ["A", "B"])

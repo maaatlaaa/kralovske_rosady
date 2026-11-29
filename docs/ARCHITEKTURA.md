@@ -19,7 +19,7 @@ Závislosti jdou jedním směrem: `server` → (`mistnosti`, `uloziste`) → `en
 |---|---|---|---|---|
 | `rosady/karty.py` | definice karet, kategorií, barev hráčů a konstant hry | `KARTY`, `KATEGORIE`, `SPECIALISTE`, `BARVY_HRACU`, `MIN_HRACU`, `MAX_HRACU`, `POCET_KOL`, `BONUS_SPECIALISTY`, `novy_balicek(rng)`, `nove_cilove_karty(rng)`, `katalog()` | konstanty v kódu | – |
 | `rosady/engine.py` | pravidla hry, **bez vstupu a výstupu** | `Hra(jmena, rng=None)`; akce `vyloz`, `prevlek`, `zradce`, `pokracovat`; `pohled(ja)`, `skore(hrac)`, `splneny(sloupec)`, `do_slovniku()`, `Hra.ze_slovniku(data)`; fáze `TAH`, `VOLBA`, `VYHODNOCENI`, `KONEC`; výjimka `ChybaHry` (text pro hráče) | stav v objektu, náhoda přes předané `rng` | `karty` |
-| `rosady/server.py` | dnes tři věci v jednom souboru (345 ř.): místnost (`Mistnost`), úložiště (`Uloziste`), HTTP a WebSocket (`vytvor_aplikaci`) | `vytvor_aplikaci(data_dir, obrazky_dir, priprav_obrazky)` → FastAPI; REST a WS podle SPECIFIKACE §4 | `data/mistnosti/*.json`, `data/sal_slavy.json` | `engine`, `karty`, `obrazky`, `logy` |
+| `rosady/server.py` | dnes tři věci v jednom souboru (405 ř.): místnost (`Mistnost`), úložiště (`Uloziste`), HTTP a WebSocket (`vytvor_aplikaci`) včetně limitů a čištění jmen | `vytvor_aplikaci(data_dir, obrazky_dir, priprav_obrazky)` → FastAPI; REST a WS podle SPECIFIKACE §4 | `data/mistnosti/*.json`, `data/sal_slavy.json` | `engine`, `karty`, `obrazky`, `logy` |
 | `rosady/obrazky.py` | zmenšení ilustrací, symbolů kategorií a pozadí na WebP; už hotové přeskočí | `priprav(zdroje, cil)` → počet nových obrázků; CLI `python -m rosady.obrazky [cil]` | čte `zdroje/obrazky/karty_podklady/`, píše `OBRAZKY_DIR` | `karty` |
 | `rosady/logy.py` | nastavení logů: výstup událostí aplikace (logger `rosady`) a vyřazení řádků s IP a tokenem z logu uvicornu | `nastav_logy()`, volá ho `vytvor_aplikaci`; události se píšou přes `logging.getLogger("rosady")` | – | – |
 | `web/app.js` | klient: směrování podle `#KOD`, REST, WebSocket, vykreslení | – (jeden skript) | `localStorage` (SPECIFIKACE §3.4) | REST a WS serveru |
@@ -32,7 +32,7 @@ Mimo běh aplikace (neměnit bez úkolu): `generovani_ilustraci.py` (Mac, Ollama
 | Modul | Vrstva | Odpovědnost | Veřejné API |
 |---|---|---|---|
 | `rosady/mistnosti.py` | service | místnost: hráči a jejich tokeny, role zakladatele, pravidla lobby, `pohled(ja)`, akce místnosti (`start`, `opustit`, později `odebrat`, `ukoncit`, `predat`, `prevzit`, návraty). Bez FastAPI a bez souborů, čas se předává. | `Mistnost`, `ChybaMistnosti` nebo `ChybaHry` |
-| `rosady/uloziste.py` | repository | načtení, atomický zápis a mazání místností, Sál slávy, expirace | `Uloziste(slozka)`: `mistnosti`, `nova_mistnost()`, `uloz(m)`, `smaz(m)`, `sal_slavy()` |
+| `rosady/uloziste.py` | repository | načtení, atomický zápis a mazání místností, Sál slávy, expirace | `Uloziste(slozka)`: `mistnosti`, `nova_mistnost()` (na plném serveru `PlnyServer`), `uloz(m)`, `smaz(m)`, `smaz_neaktivni(ted)`, `existuje(m)`, `sal_slavy()` |
 | `rosady/server.py` | controller | přečte požadavek, najde hráče podle tokenu, zavolá místnost nebo hru, uloží, rozešle stav, převede výjimky na `chyba` | `vytvor_aplikaci(...)` |
 
 Gateway (cizí služby) projekt nemá.
@@ -54,12 +54,12 @@ Hra není portál. Z `self_hosting/docs/portaly/` platí principy z BEZPECNOST a
 | BEZPECNOST §10 logy | ano | log bez tokenů, IP a jmen: vypnutý přístupový log a filtr v `rosady/logy.py` [test `tests/test_logy.py`] |
 | BEZPECNOST §13 závislosti | ano | přímé i nepřímé závislosti mají pevnou verzi (`==`) [kód], test `tests/test_zavislosti.py` |
 | BEZPECNOST §9 provoz kontejneru | ano | kontejner běží jako root, obraz obsahuje podklady bez licence (font Canterbury) → KR-025 |
-| BEZPECNOST §15 limity | ano | velikost zprávy WS, počet místností → KR-016; založení s neplatným jménem místnost nevytvoří [test `test_zalozeni_s_neplatnym_jmenem_nevytvori_mistnost`] |
+| BEZPECNOST §15 limity | částečně | zpráva WS nejvýš 4096 B a nejvýš 50 místností [test `tests/test_limity.py`]; založení s neplatným jménem místnost nevytvoří [test `test_zalozeni_s_neplatnym_jmenem_nevytvori_mistnost`]; limit četnosti požadavků podle IP není |
 | BEZPECNOST §2, §3, §6, §7, §11 | ne | není SQL, formuláře s cookies, přesměrování, upload ani e-maily. CSRF nehrozí: identita je token v těle a URL, ne cookie. |
 | ZAKLAD §2 role | ano, zjednodušeně | hráč, zakladatel (SPECIFIKACE §1) |
 | ZAKLAD §12 chyby | částečně | hráč dostane text, ne výjimku [test `test_neplatna_zprava_neshodi_spojeni`] |
 | ZAKLAD §16 logy | částečně | jen aplikační log událostí místností bez osobních údajů, žádný audit |
-| ZAKLAD §17 limity | částečně | KR-016 |
+| ZAKLAD §17 limity | částečně | velikost zprávy a počet místností (SPECIFIKACE §6), bez limitu podle IP a ochrany proti botům |
 | ZAKLAD §18 schéma | ano | JSON formát je kontrakt (SPECIFIKACE §3), změny jen přidáním pole s výchozí hodnotou |
 | ZAKLAD §19 zálohy | rozhodnuto ne | brief 2026-11-28 |
 | ZAKLAD §20 monitoring | minimum | `/health` a `HEALTHCHECK` v `Dockerfile` |
