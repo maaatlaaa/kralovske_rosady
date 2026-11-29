@@ -205,9 +205,12 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
 
     @aplikace.post("/api/mistnosti")
     def zaloz(telo: Jmeno):
+        # jmeno se overi driv, nez mistnost vznikne: jinak by po chybe zustala
+        # v pameti prazdna a kdo by se do ni pripojil, byl by zakladatel
+        jmeno = ocisti_jmeno(telo.jmeno)
         mistnost = uloziste.nova_mistnost()
         token = secrets.token_urlsafe(16)
-        mistnost.hraci.append({"jmeno": ocisti_jmeno(telo.jmeno), "token": token})
+        mistnost.hraci.append({"jmeno": jmeno, "token": token})
         uloziste.uloz(mistnost)
         return {"kod": mistnost.kod, "token": token}
 
