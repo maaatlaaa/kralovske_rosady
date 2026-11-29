@@ -14,6 +14,7 @@ import logging
 import os
 import secrets
 import time
+import unicodedata
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
@@ -34,6 +35,8 @@ WEB_DIR = KOREN / "web"
 MAX_STARI_MISTNOSTI = 14 * 24 * 3600
 
 ZNAKY_KODU = "ABCDEFGHJKLMNPQRSTUVWXYZ"  # bez I a O, at se nepletou s 1 a 0
+# řídicí a formátovací znaky Unicode se ze jména mažou (SPECIFIKACE §4.2)
+NEVIDITELNE_KATEGORIE = ("Cc", "Cf")
 
 log = logging.getLogger("rosady")
 
@@ -170,6 +173,11 @@ class Jmeno(BaseModel):
 
 
 def ocisti_jmeno(jmeno):
+    # nejdřív mezery: tabulátor a konec řádku jsou taky Cc, ale oddělují slova
+    jmeno = " ".join(jmeno.split())
+    jmeno = "".join(znak for znak in jmeno
+                    if unicodedata.category(znak) not in NEVIDITELNE_KATEGORIE)
+    # po smazání můžou zbýt mezery na kraji nebo dvě vedle sebe
     jmeno = " ".join(jmeno.split())
     if not jmeno:
         raise HTTPException(400, "Zadej jméno.")
