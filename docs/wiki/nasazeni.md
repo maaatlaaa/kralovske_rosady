@@ -51,7 +51,25 @@ sudo tailscale serve --http=8000 off
 
 ## Logy
 - `docker logs kralovske-rosady`.
-- **Pozor do KR-015:** přístupový log uvicornu obsahuje IP hráčů a tokeny (`"WebSocket /ws/KOD?token=…"`). Log nikam nekopíruj, neposílej a nevkládej do chatu s LLM. Po KR-015 log obsahuje jen kód místnosti a událost.
+- Události aplikace mají tvar `2026-11-29 15:28:56,852 INFO rosady: místnost KOD: založena`. Čas je čas kontejneru (do KR-025 v UTC).
+
+| Hláška za `místnost KOD:` | Kdy |
+|---|---|
+| `založena` | někdo založil novou hru |
+| `hra spuštěna` | zakladatel spustil hru |
+| `hra skončila` | dohrané 6. kolo, zapsáno do Sálu slávy |
+| `smazána` | z lobby odešel poslední hráč |
+| `smazána po 14 dnech beze změny` | úklid při startu serveru |
+| `soubor nelze načíst (druh chyby)` (úroveň `WARNING`) | při startu, soubor `data/mistnosti/KOD.json` server přeskočil a nechal beze změny |
+
+- Vedle nich jsou v logu provozní hlášky uvicornu (start a vypnutí, `connection open`, `connection closed`, chyby s výpisem zásobníku). Jména hráčů, tokeny ani IP adresy log neobsahuje: přístupový log vypíná `--no-access-log` v `Dockerfile` a řádky o WebSocketu zahazuje `rosady/logy.py`.
+- Kontrola (obě čísla musí být 0). `2>&1` je nutné, server píše na chybový výstup:
+  ```bash
+  docker logs kralovske-rosady 2>&1 | grep -c 'token='
+  docker logs kralovske-rosady 2>&1 | grep -cE '[0-9]+(\.[0-9]+){3}:[0-9]+ - '
+  ```
+- **Starší kontejner** (obraz bez KR-015, třeba náhled před aktualizací) má v logu IP i tokeny. Takový log nikam nekopíruj, neposílej a nevkládej do chatu s LLM. Zmizí, až se kontejner vytvoří znovu z nového obrazu.
+- Server nespouštěj s `--log-level debug` ani `trace`, tyto úrovně tokeny a IP vypíšou.
 
 ## Data a zálohy
 - `data/mistnosti/<KOD>.json` je jedna místnost (hráči a tokeny, stav hry), `data/sal_slavy.json` je Sál slávy. Formát popisuje SPECIFIKACE §3.

@@ -34,6 +34,14 @@ def klient(slozka):
                                       priprav_obrazky=False))
 
 
+def aplikace_bez_obrazku():
+    """Továrna pro skutečný uvicorn v testu; složky bere z proměnných prostředí.
+
+    Příprava obrázků trvá desítky sekund a s logováním nesouvisí.
+    """
+    return vytvor_aplikaci(priprav_obrazky=False)
+
+
 def zaloz_hru(c, jmena):
     """Založí místnost, připojí ostatní hráče a vrátí kód a tokeny."""
     odpoved = c.post("/api/mistnosti", json={"jmeno": jmena[0]}).json()

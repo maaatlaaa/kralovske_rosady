@@ -260,9 +260,13 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   - zpráva WebSocketu nejvýš 4096 bajtů, delší dostane `chyba`,
   - nejvýš 50 místností najednou, další založení vrátí 503 „Na serveru je moc rozehraných her, zkus to později.“,
   - před kontrolou limitu se smažou místnosti, které se 14 dní nezměnily (dnes jen při startu, scénář 9). Jinak by dohrané hry, které se nemažou, limit po čase zaplnily (návrh).
-- **Logy** [KR-015] (BEZPECNOST §10, NALEZY N-012):
-  - log neobsahuje tokeny, návratové klíče, IP adresy ani jména hráčů,
-  - dnes uvicorn loguje `IP - "WebSocket /ws/KOD?token=…"` [spuštěno: uvicorn 0.55.0, `websockets_impl.py`], proto se jeho přístupový log vypne a aplikace loguje jen kód místnosti a událost.
+- **Logy** (BEZPECNOST §10, NALEZY N-012):
+  - log neobsahuje tokeny, návratové klíče, IP adresy ani jména hráčů [test `test_vystup_serveru_neobsahuje_token_ip_ani_jmeno`, `test_log_pri_hre_neobsahuje_token_ani_jmeno`],
+  - aplikace (logger `rosady`) píše s časem a úrovní jen události místnosti: založení, start, konec hry, smazání a chybu načtení, vždy s kódem místnosti. U chyby načtení je navíc jen druh výjimky, ne její text [test `tests/test_logy.py`],
+  - přístupový log uvicornu je vypnutý (`--no-access-log` v `Dockerfile`) [test `test_dockerfile_vypina_pristupovy_log`],
+  - řádky `IP - "WebSocket /ws/KOD?token=…"` píše uvicorn do logu `uvicorn.error`, takže je `--no-access-log` nevypne [spuštěno 2026-11-29: uvicorn 0.55.0]. Zahazuje je filtr v `rosady/logy.py`,
+  - provozní hlášky uvicornu (start, `connection open`, chyby) zůstávají,
+  - úrovně `debug` a `trace` uvicornu tokeny a IP vypisují [spuštěno 2026-11-29], instance se s nimi nespouští.
 - **Zálohy:** nedělají se (rozhodnutí 2026-11-28). Ztráta `data/` znamená ztrátu rozehraných her a Sálu slávy.
 - **Osobní údaje:** jen jména, která hráči sami zadají. Žádné účty, e-maily, analytika ani cookies.
 - **Prohlížeče:** současné prohlížeče na PC a tabletu. CSS používá `container-type`, `color-mix` a `<dialog>`, takže prohlížeč musí být zhruba z roku 2023 nebo novější (odhad). Mobil se zatím neladí.
@@ -285,7 +289,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 1. úkoly M1 jsou v `main`: KR-011, KR-024, KR-013, KR-014 až KR-022, KR-025, KR-008, KR-002, KR-005,
 2. trvalá instance běží podle wiki a `GET /health` vrací `{"ok": true}`,
 3. Matouš odehrál 2–3 partie na aspoň dvou zařízeních a prošel ruční checklist ([wiki/testovani.md](wiki/testovani.md)),
-4. v logu kontejneru není token ani IP (`docker logs kralovske-rosady | grep -c token=` vrací 0).
+4. v logu kontejneru není token ani IP (`docker logs kralovske-rosady 2>&1 | grep -c token=` vrací 0, další kontrola je ve [wiki/nasazeni.md](wiki/nasazeni.md), oddíl Logy).
 
 ## 9. Otevřené otázky
 Žádná neblokuje. Neblokující otázky jsou v briefu (jména v Sálu slávy, platnost odkazu).

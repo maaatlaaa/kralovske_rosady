@@ -20,6 +20,15 @@ docker compose up -d --build
 - Zmenšené obrázky pro web se připraví už při sestavení obrazu (`Dockerfile`).
 - Rozehrané hry a Sál slávy se ukládají do `data/` vedle `docker-compose.yml`, takže restart ani aktualizace hru nepřeruší. Zálohy se nedělají.
 
+## Logy
+
+`docker logs kralovske-rosady` ukáže události místností (založení, start, konec hry, smazání, chyby načtení) s časem, úrovní a kódem místnosti a k tomu provozní hlášky serveru (start, `connection open` a podobně). Jména hráčů, tokeny ani IP adresy v něm nejsou.
+
+- Přístupový log uvicornu vypíná `--no-access-log` v `Dockerfile`.
+- Řádky o navázání WebSocketu (`IP - "WebSocket /ws/KOD?token=…"`) tento přepínač nevypne. Zahazuje je aplikace sama (`rosady/logy.py`).
+- Server nespouštěj s `--log-level debug` ani `trace`: tyto úrovně tokeny a IP vypíšou.
+- Místní spuštění bez `--no-access-log` vypisuje přístupový log s IP adresami.
+
 ## Přístup pro rodinu přes Tailscale
 
 1. Na zařízeních hráčů musí běžet [Tailscale](https://tailscale.com/download) ve stejném tailnetu jako server. Kdo má vlastní účet Tailscale, tomu jde server nasdílet (administrace Tailscale: *Machines → server → Share*).
