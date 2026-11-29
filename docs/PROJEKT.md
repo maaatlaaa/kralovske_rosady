@@ -38,11 +38,11 @@ Královské rošády jsou česká verze karetní hry Ruse & Bruise (Gambit Royal
 Pro každý úkol vždy platí: prošly testy (`run-tests`) a jsou splněná kritéria z `TASKS.md` (PRAVIDLA-VYVOJE §7).
 
 ## Roadmapa
-Nejbližší milník rozepisuje [SPECIFIKACE.md](SPECIFIKACE.md), kroky jsou úkoly v `_state/kralovske_rosady/TASKS.md`. Pořadí a obsah mění jen Matouš (zápis do tabulky Rozhodnutí).
+Nejbližší milník rozepisuje [SPECIFIKACE.md](SPECIFIKACE.md), kroky jsou úkoly v `_state/kralovske_rosady/TASKS.md`. Pořadí a obsah mění jen Matouš (zápis do tabulky Rozhodnutí). Stav milníku (stavba, čeká na test, ladění, doladěno) podle `self_hosting/docs/JAK-VZNIKA-PROJEKT.md`, oddíl „Stav milníku“.
 
 | Milník | Obsah | Stav | Orientačně kdy |
 |---|---|---|---|
-| M1 | Rodinná partie: pozadí s motivem obálky pryč, bezpečnost a odolnost (logy, limity, návratový odkaz, správa hry zakladatelem), trvalá instance z `main`, 2–3 partie | rozpracovaný | neurčeno |
+| M1 | Rodinná partie: pozadí s motivem obálky pryč, bezpečnost a odolnost (logy, limity, návratový odkaz, správa hry zakladatelem), trvalá instance z `main`, 2–3 partie. Demo: scénáře D1–D6 v [SPECIFIKACE.md](SPECIFIKACE.md) §2a | stavba | neurčeno |
 | M2 | Nová grafika s doloženou licencí (ilustrace karet, generuje Matouš na Macu) | čeká na M1 | neurčeno |
 | M3 | Úpravy podle zkušeností z partií | později | po M1 |
 | později | mobil (KR-009, KR-010), AI protihráč | odloženo | samostatné rozhodnutí |

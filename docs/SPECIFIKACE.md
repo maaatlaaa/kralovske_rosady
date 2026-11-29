@@ -72,6 +72,53 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
     - Nový zakladatel pak může původnímu vydat návratový odkaz. Tím se řeší zakladatel, který ztratil zařízení.
 14. **Odkaz k ručnímu zkopírování** [KR-020]. Když prohlížeč nepovolí zápis do schránky (na `http://`), odkaz zůstane v poli, které jde označit a zkopírovat. Pole nezmizí po 4 s.
 
+## 2a. Milník M1 Rodinná partie: Scénáře k vyzkoušení
+Demo milníku (stav v Roadmapě v [PROJEKT.md](PROJEKT.md)). Matouš ho prokliká v náhledu ze `staging` (`http://server:8204`, jen tailnet) na aspoň dvou zařízeních (PC, tablet nebo druhý prohlížeč). Hráči si demo založí sami se smyšlenými jmény, seed ani účty nejsou potřeba.
+
+Každý scénář je zároveň E2E test serveru a WebSocketu: `tests/test_demo.py`, jeden test na scénář (`test_scenar_d1` …), běží v `run-tests` (pytest, `TestClient`). Playwright se nepoužívá, web pokrývá ruční checklist ([wiki/testovani.md](wiki/testovani.md)).
+
+Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 2, 3 a 4 hráče přes WebSocket, partie 2 hráčů v prohlížeči a restart kontejneru uprostřed partie prošly.
+
+| | Scénář | Dnes |
+|---|---|---|
+| D1 | Založení a pozvání | funguje, chybí pole s odkazem na `http://` [KR-020] |
+| D2 | Partie do konce a Sál slávy | funguje, čas v Sálu slávy je UTC [KR-025], chybí testy [KR-002, KR-005, KR-017] |
+| D3 | Výpadek a restart | funguje, poškozený soubor místnosti nesmí shodit start [KR-021] |
+| D4 | Návrat z jiného zařízení | chybí [KR-008] |
+| D5 | Zakladatel odebere hráče a ukončí hru | chybí [KR-018] |
+| D6 | Předání a převzetí role zakladatele | chybí [KR-019] |
+
+1. **D1 Založení a pozvání** (zakladatel a 1–3 hráči, každý na svém zařízení).
+   - Zakladatel na PC zadá jméno a klikne **Založit novou hru**, pak *Zkopírovat odkaz pro ostatní*.
+   - Na `http://` se odkaz ukáže v poli, které jde označit a zkopírovat, a pole nezmizí [KR-020].
+   - Ostatní otevřou odkaz, nebo na úvodu zadají čtyřpísmenný kód, pak jméno a **Připojit se**. Jméno, které už ve hře je, se odmítne.
+   - **Na konci:** všichni vidí v lobby stejný seznam hráčů se zelenou tečkou u připojených, zakladatel má korunu a tlačítko **Spustit hru**.
+2. **D2 Partie do konce a Sál slávy** (2–4 hráči).
+   - Zakladatel klikne **Spustit hru**. Každý vidí jen svou ruku, cizí zakryté karty jako rub. První táhne zakladatel.
+   - Hráči se střídají: karta z ruky, pak sloupec. Kdo zkusí táhnout mimo pořadí, uvidí „Nejsi na tahu.“.
+   - Otočený Převlek nebo Zrádce rozhoduje jen jeho vlastník, ostatní čekají.
+   - Na konci kola všichni vidí výsledky sloupců a klikají *Pokračovat do dalšího kola*. Zakladatel může pokračovat za všechny.
+   - **Na konci:** po 6. kole všichni vidí konečné pořadí s body. Na úvodu v *Sál slávy* je partie právě jednou, s místním časem [KR-025] a vítězem v počtu vítězství.
+3. **D3 Výpadek a restart** (hráč a správce).
+   - Uprostřed kola hráč vypne Wi-Fi a zapne: nahoře je pruh *odpojeno*, pak se sám připojí.
+   - Hráč zavře okno, znovu otevře stránku a v **Moje hry** klikne *Pokračovat*.
+   - Správce mezitím restartuje náhled (rozcestník náhledů, *Restart*).
+   - **Na konci:** hra pokračuje se stejnou rukou, body, kolem i hráčem na tahu. Nic se neztratilo.
+4. **D4 Návrat z jiného zařízení** (zakladatel a hráč, který přešel z tabletu na PC) [KR-008].
+   - Hráč zavře hru na tabletu. Zakladatel u něj (odpojený) klikne **Vydat návratový odkaz** a odkaz mu pošle.
+   - Hráč odkaz otevře na PC.
+   - **Na konci:** hráč na PC pokračuje se stejnou rukou, pořadím i body. V průběhu hry všichni vidí „Zakladatel vydal návratový odkaz pro …“. Tablet po otevření hlásí, že do hry už nepatří, a hru zapomene. Druhé otevření stejného odkazu nefunguje.
+5. **D5 Zakladatel odebere hráče a ukončí hru** [KR-018].
+   - V lobby zakladatel klikne ✕ u hráče a potvrdí. Odebraný uvidí „Zakladatel tě ze hry odebral.“ a je na úvodu, ostatní vidí nový seznam.
+   - V rozehrané hře zakladatel klikne **Ukončit hru** a potvrdí.
+   - **Na konci:** všichni uvidí „Zakladatel hru ukončil.“ a vrátí se na úvod. Hra zmizí z *Moje hry* a v Sálu slávy nic nepřibude.
+6. **D6 Předání a převzetí role zakladatele** [KR-019].
+   - Zakladatel ve hře předá roli jinému hráči (*Předat roli*). Nový zakladatel má korunu a jeho tlačítka (*Pokračovat za všechny*, *Ukončit hru*, *Vydat návratový odkaz*).
+   - Nový zakladatel zavře prohlížeč a 10 minut se nevrátí. Ostatní pak vidí **Převzít roli zakladatele** a kdo klikne první, je zakladatel.
+   - **Na konci:** nový zakladatel vydá původnímu návratový odkaz (D4) a partie se dohraje.
+
+**Demo je hotové** (milník přechází do stavu „čeká na test“), když D1–D6 projdou v `tests/test_demo.py` v `run-tests` a náhled z aktuálního `staging` běží a projde v něm partie skriptem `scripts/smoke_partie.py` (úkol KR-030).
+
 ## 3. Datový model
 Data jsou JSON soubory v `DATA_DIR` (výchozí `data/`, v Dockeru `/data`). Žádná databáze. Formát je kontrakt (PRAVIDLA §3.5). Nové pole se přidává s výchozí hodnotou pro starší soubory, nic se nepřejmenovává.
 
