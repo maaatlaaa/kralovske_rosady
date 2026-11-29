@@ -1,3 +1,6 @@
+import copy
+import json
+
 import pytest
 from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
@@ -30,6 +33,47 @@ def posledni_stav(ws):
     zprava = ws.receive_json()
     assert zprava["typ"] == "stav", zprava
     return zprava["stav"]
+
+
+def posli(c, kod, token, zprava):
+    """Připojí hráče, pošle jednu akci a vrátí první odpověď serveru na ni."""
+    with c.websocket_connect(f"/ws/{kod}?token={token}") as ws:
+        posledni_stav(ws)
+        ws.send_json(zprava)
+        return ws.receive_json()
+
+
+def proved_akci(c, kod, token, zprava):
+    """Pošle akci, která musí projít, a vrátí nový stav z pohledu hráče."""
+    odpoved = posli(c, kod, token, zprava)
+    assert odpoved["typ"] == "stav", (zprava, odpoved)
+    return odpoved["stav"]
+
+
+def snimek_mistnosti(c, slozka, kod):
+    """Stav místnosti v paměti i na disku, k porovnání před akcí a po ní."""
+    mistnost = c.app.state.uloziste.mistnosti[kod]
+    soubor = slozka / "data" / "mistnosti" / f"{kod}.json"
+    return copy.deepcopy(mistnost.do_slovniku()), soubor.read_bytes()
+
+
+def odmitni(c, slozka, kod, token, zprava, text):
+    """Pošle akci, která se musí odmítnout, a ověří, že se nic nezměnilo."""
+    pred = snimek_mistnosti(c, slozka, kod)
+    odpoved = posli(c, kod, token, zprava)
+    assert odpoved == {"typ": "chyba", "zprava": text}, zprava
+    assert snimek_mistnosti(c, slozka, kod) == pred, (
+        f"odmítnutá akce změnila stav: {zprava}")
+
+
+def spustena_hra(c, jmena):
+    """Založí a spustí hru; všem dá do ruky karty, které po otočení nic nedělají."""
+    kod, tokeny = zaloz_hru(c, jmena)
+    proved_akci(c, kod, tokeny[0], {"akce": "start"})
+    hra = c.app.state.uloziste.mistnosti[kod].hra
+    for hrac in hra.hraci:
+        hrac["ruka"] = ["Král"] * 3
+    return kod, tokeny, hra
 
 
 def test_lobby_a_start(slozka):
@@ -175,6 +219,136 @@ def test_opusteni_lobby(slozka):
         assert [h["jmeno"] for h in stav["hraci"]] == ["B"]
         ws.send_json({"akce": "opustit"})
     assert kod not in c.app.state.uloziste.mistnosti
+
+
+# ------------------------------------------------ autorizace (SPECIFIKACE §4.3)
+
+def test_start_od_nezakladatele_se_odmitne(slozka):
+    c = klient(slozka)
+    kod, tokeny = zaloz_hru(c, ["A", "B"])
+
+    odmitni(c, slozka, kod, tokeny[1], {"akce": "start"},
+            "Hru může spustit jen ten, kdo ji založil.")
+    assert c.app.state.uloziste.mistnosti[kod].hra is None
+
+    stav = proved_akci(c, kod, tokeny[0], {"akce": "start"})
+    assert stav["hra"]["faze"] == "tah"
+
+
+def test_hrac_mimo_tah_nevylozi(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    tah = {"akce": "vyloz", "karta": 0, "sloupec": 0}
+
+    odmitni(c, slozka, kod, tokeny[1], tah, "Nejsi na tahu.")
+    # server pozná hráče jen podle tokenu, podstrčený index nic nezmění
+    odmitni(c, slozka, kod, tokeny[1], {**tah, "hrac": 0}, "Nejsi na tahu.")
+
+    assert proved_akci(c, kod, tokeny[0], tah)["hra"]["na_tahu"] == 1
+    # ani zakladatel netáhne mimo pořadí nebo za jiného
+    odmitni(c, slozka, kod, tokeny[0], tah, "Nejsi na tahu.")
+    odmitni(c, slozka, kod, tokeny[0], {**tah, "hrac": 1}, "Nejsi na tahu.")
+
+    assert proved_akci(c, kod, tokeny[1], tah)["hra"]["na_tahu"] == 0
+
+
+@pytest.mark.parametrize("typ, nazev_karty, pole, hodnota", [
+    ("prevlek", "Převlek", "karta", 0),
+    ("zradce", "Zrádce", "sloupec", 1),
+], ids=["prevlek", "zradce"])
+def test_cizi_volbu_nikdo_jiny_nerozhodne(slozka, typ, nazev_karty, pole,
+                                          hodnota):
+    c = klient(slozka)
+    # vlastníkem volby je hráč 1, cizí je tak i zakladatel
+    kod, tokeny, hra = spustena_hra(c, ["A", "B", "C"])
+    vlastnik = 1
+    hra.hraci[vlastnik]["ruka"][0] = nazev_karty
+    # hráč 1 vyloží kartu s volbou do sloupce 0, hráč 2 ji vyložením na ni otočí
+    for hrac, sloupec in enumerate([2, 0, 0]):
+        proved_akci(c, kod, tokeny[hrac],
+                    {"akce": "vyloz", "karta": 0, "sloupec": sloupec})
+    assert hra.faze == "volba"
+    assert (hra.volba["typ"], hra.volba["hrac"]) == (typ, vlastnik)
+
+    for cizi in (0, 2):
+        for volba in (hodnota, None):  # rozhodnutí i „nic nedělat“
+            zprava = {"akce": typ, pole: volba}
+            odmitni(c, slozka, kod, tokeny[cizi], zprava,
+                    "Teď nerozhoduješ ty.")
+            odmitni(c, slozka, kod, tokeny[cizi],
+                    {**zprava, "hrac": vlastnik}, "Teď nerozhoduješ ty.")
+
+    stav = proved_akci(c, kod, tokeny[vlastnik], {"akce": typ, pole: hodnota})
+    assert stav["hra"]["faze"] == "tah"
+    assert stav["hra"]["volba"] is None
+
+
+def test_pokracovat_za_vsechny_od_nezakladatele_se_odmitne(slozka):
+    c = klient(slozka)
+    kod, tokeny, hra = spustena_hra(c, ["A", "B", "C"])
+    # každý sloupec potřebuje jednu kartu, takže kolo skončí po třech tazích
+    hra.hlavicka = [{"kategorie": "Hudba", "hodnota": 1} for _ in range(3)]
+    for hrac in range(3):
+        proved_akci(c, kod, tokeny[hrac],
+                    {"akce": "vyloz", "karta": 0, "sloupec": hrac})
+    assert hra.faze == "vyhodnoceni"
+    za_vsechny = {"akce": "pokracovat", "za_vsechny": True}
+    odmitnuti = "Za všechny může pokračovat jen zakladatel."
+
+    for cizi in (1, 2):
+        odmitni(c, slozka, kod, tokeny[cizi], za_vsechny, odmitnuti)
+
+    # za sebe nezakladatel pokračovat smí, za všechny ani potom ne
+    stav = proved_akci(c, kod, tokeny[1], {"akce": "pokracovat"})
+    assert stav["hra"]["potvrdili"] == [1]
+    odmitni(c, slozka, kod, tokeny[1], za_vsechny, odmitnuti)
+
+    stav = proved_akci(c, kod, tokeny[0], za_vsechny)
+    assert (stav["hra"]["faze"], stav["hra"]["kolo"]) == ("tah", 1)
+
+
+# ------------------------------------------------- escapování (SPECIFIKACE §5)
+
+# jména s HTML, která se vejdou do limitu 20 znaků
+JMENA_S_HTML = ["<script>a()</script>", '"><img onerror=1>']
+
+
+def test_jmeno_s_html_projde_do_stavu_jako_text(slozka):
+    # server neescapuje, escapuje klient (tests/test_web.py)
+    c = klient(slozka)
+    kod, tokeny = zaloz_hru(c, JMENA_S_HTML)
+
+    for token in tokeny:
+        with c.websocket_connect(f"/ws/{kod}?token={token}") as ws:
+            stav = posledni_stav(ws)
+        assert [h["jmeno"] for h in stav["hraci"]] == JMENA_S_HTML
+
+    stav = proved_akci(c, kod, tokeny[0], {"akce": "start"})
+    assert [h["jmeno"] for h in stav["hraci"]] == JMENA_S_HTML
+    assert [h["jmeno"] for h in stav["hra"]["hraci"]] == JMENA_S_HTML
+    assert (f"Začíná 1. kolo, první hraje {JMENA_S_HTML[0]}."
+            in stav["hra"]["zaznamy"])
+
+    soubor = slozka / "data" / "mistnosti" / f"{kod}.json"
+    ulozeno = json.loads(soubor.read_text("utf-8"))
+    assert [h["jmeno"] for h in ulozeno["hraci"]] == JMENA_S_HTML
+
+
+@pytest.mark.parametrize("jmeno", [
+    "<script>alert(1)</script>",
+    '"><img src=x onerror=1>',
+], ids=["script", "img"])
+def test_prilis_dlouhe_jmeno_s_html_se_odmitne(slozka, jmeno):
+    c = klient(slozka)
+    kod, _ = zaloz_hru(c, ["A"])
+    uloziste = c.app.state.uloziste
+    pred = snimek_mistnosti(c, slozka, kod)
+
+    assert c.post("/api/mistnosti", json={"jmeno": jmeno}).status_code == 422
+    assert c.post(f"/api/mistnosti/{kod}/pripojit",
+                  json={"jmeno": jmeno}).status_code == 422
+    assert set(uloziste.mistnosti) == {kod}
+    assert snimek_mistnosti(c, slozka, kod) == pred
 
 
 def test_katalog_a_index(slozka):
