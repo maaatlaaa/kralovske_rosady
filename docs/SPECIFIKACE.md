@@ -37,7 +37,7 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
    - Hráč otevře odkaz `/#KOD` (tlačítko *Zkopírovat odkaz pro ostatní*) nebo zadá kód, pak jméno a **Připojit se**.
    - Server ho přidá na konec seznamu hráčů a všem pošle nový stav.
    - Připojení jde jen v lobby, do 6 hráčů a s jménem, které v místnosti ještě není (bez ohledu na velikost písmen).
-3. **Start.** Zakladatel klikne **Spustit hru** (2–6 hráčů). Vznikne `Hra`, první táhne zakladatel. Všem přijde stav s rukou.
+3. **Start.** Zakladatel klikne **Spustit hru** (2–6 hráčů). Vznikne `Hra`, první táhne zakladatel [test `test_prvni_kolo_zacina_hrac_s_indexem_0`, `test_po_startu_je_na_tahu_zakladatel`]. Všem přijde stav s rukou.
 4. **Tah.**
    - Hráč na tahu klepne na kartu v ruce a pak na sloupec.
    - Okamžité schopnosti se provedou podle pravidel (§5). Převlek a Zrádce čekají na rozhodnutí vlastníka (fáze `volba`).
@@ -82,7 +82,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 | | Scénář | Dnes |
 |---|---|---|
 | D1 | Založení a pozvání | funguje, chybí pole s odkazem na `http://` [KR-020] |
-| D2 | Partie do konce a Sál slávy | funguje, čas v Sálu slávy je UTC [KR-025], chybí testy [KR-005] |
+| D2 | Partie do konce a Sál slávy | funguje, čas v Sálu slávy je UTC [KR-025] |
 | D3 | Výpadek a restart | funguje, poškozený soubor místnosti nesmí shodit start [KR-021] |
 | D4 | Návrat z jiného zařízení | chybí [KR-008] |
 | D5 | Zakladatel odebere hráče a ukončí hru | chybí [KR-018] |

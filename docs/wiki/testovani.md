@@ -9,7 +9,7 @@
 | Soubor | Co hlídá |
 |---|---|
 | `tests/test_engine.py` | pravidla karet, vyhodnocení, skóre, 60 náhodných celých her včetně uložení a načtení |
-| `tests/test_nejednoznacna_pravidla.py` | rozhodnutí, která originální pravidla neříkají (README) |
+| `tests/test_nejednoznacna_pravidla.py` | rozhodnutí, která originální pravidla neříkají (README), včetně toho, že po `start` je na tahu zakladatel |
 | `tests/test_server.py` | lobby, založení s neplatným jménem, cizí token (i mimo ASCII), tah, restart, neplatné zprávy, opuštění, katalog; odmítnutí tahu mimo pořadí, cizího Převleku a Zrádce, `start` a „za všechny“ od nezakladatele; jména s HTML do 20 znaků beze změny, delší odmítnutá s 422; Sál slávy (jeden záznam s pořadím a body, bez zdvojení po opakovaném uložení i po restartu), smazání neaktivní místnosti při načtení, přeskočení souboru s nevalidním JSON |
 | `tests/pomocne.py` | sdílený náhodný platný krok hry pro testy (bez vlastních testů) |
 | `tests/test_web.py` | `web/app.js` používá `innerHTML` jen s konstantou `KORUNA` |
