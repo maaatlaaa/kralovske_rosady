@@ -15,6 +15,9 @@
 
 Nepokryté (stav 2026-11-28): web (`web/`), zápis do Sálu slávy a expirace (KR-002), Převlek, Zrádce a Pokračovat přes server, příprava obrázků, sestavení obrazu.
 
+## Audit závislostí
+2026-11-29: `pip-audit` nad všemi 29 pevnými verzemi z `requirements*.txt` nenašel žádnou známou zranitelnost [spuštěno].
+
 ## Ruční checklist partie
 Na náhledu ze `staging` před sloučením do `main`, nebo na trvalé instanci po aktualizaci. Aspoň dvě zařízení (PC a tablet nebo druhý prohlížeč v anonymním okně).
 
