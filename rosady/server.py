@@ -37,10 +37,18 @@ MAX_STARI_MISTNOSTI = 14 * 24 * 3600
 ZNAKY_KODU = "ABCDEFGHJKLMNPQRSTUVWXYZ"  # bez I a O, at se nepletou s 1 a 0
 # řídicí a formátovací znaky Unicode se ze jména mažou (SPECIFIKACE §4.2)
 NEVIDITELNE_KATEGORIE = ("Cc", "Cf")
-# nejdelší zpráva od hráče v bajtech (SPECIFIKACE §6, návrh hodnoty, KR-016)
-MAX_BAJTU_ZPRAVY = 4096
+# limity serveru (SPECIFIKACE §6, návrh hodnot, KR-016)
+MAX_BAJTU_ZPRAVY = 4096   # nejdelší zpráva od hráče
+MAX_MISTNOSTI = 50        # nejvíc místností najednou, i v lobby a dohraných
+
+TEXT_NEPLATNE = "Do této hry nepatříš nebo už neexistuje."
+SMAZANA_NEAKTIVNI = "smazána po 14 dnech beze změny"   # hláška do logu
 
 log = logging.getLogger("rosady")
+
+
+class PlnyServer(Exception):
+    """Další místnost už založit nejde; text výjimky je pro hráče."""
 
 
 class Mistnost:
@@ -62,6 +70,10 @@ class Mistnost:
             if secrets.compare_digest(hrac["token"].encode("utf-8"), zadany):
                 return i
         return None
+
+    def je_neaktivni(self, ted: float) -> bool:
+        """Jestli se místnost nezměnila tak dlouho, že se má smazat."""
+        return ted - self.zmeneno > MAX_STARI_MISTNOSTI
 
     def pohled(self, ja):
         zakladatel = ja == 0
@@ -114,14 +126,27 @@ class Uloziste:
                 log.warning("místnost %s: soubor nelze načíst (%s)",
                             soubor.stem, type(chyba).__name__)
                 continue
-            if time.time() - mistnost.zmeneno > MAX_STARI_MISTNOSTI:
+            if mistnost.je_neaktivni(time.time()):
+                # maže se přečtený soubor: u kopie se stejným kódem by smazání
+                # podle kódu vzalo i ten platný
                 soubor.unlink()
-                log.info("místnost %s: smazána po 14 dnech beze změny",
-                         mistnost.kod)
+                log.info("místnost %s: %s", mistnost.kod, SMAZANA_NEAKTIVNI)
                 continue
             self.mistnosti[mistnost.kod] = mistnost
 
+    def smaz_neaktivni(self, ted: float):
+        """Smaže místnosti, které se k času `ted` 14 dní nezměnily."""
+        for mistnost in list(self.mistnosti.values()):
+            if mistnost.je_neaktivni(ted):
+                self.smaz(mistnost, SMAZANA_NEAKTIVNI)
+
     def nova_mistnost(self):
+        """Založí místnost; na plném serveru vyhodí PlnyServer."""
+        # jinak by dohrané hry, které se samy nemažou, limit časem zaplnily
+        self.smaz_neaktivni(time.time())
+        if len(self.mistnosti) >= MAX_MISTNOSTI:
+            raise PlnyServer("Na serveru je moc rozehraných her, "
+                             "zkus to později.")
         while True:
             kod = "".join(secrets.choice(ZNAKY_KODU) for _ in range(4))
             if kod not in self.mistnosti:
@@ -141,10 +166,14 @@ class Uloziste:
                 and not mistnost.zapsano_do_salu):
             self._zapis_do_salu(mistnost)
 
-    def smaz(self, mistnost):
+    def existuje(self, mistnost) -> bool:
+        """Jestli je tahle místnost pořád na serveru (mohla se mezitím smazat)."""
+        return self.mistnosti.get(mistnost.kod) is mistnost
+
+    def smaz(self, mistnost, udalost="smazána"):
         self.mistnosti.pop(mistnost.kod, None)
         (self.slozka_mistnosti / f"{mistnost.kod}.json").unlink(missing_ok=True)
-        log.info("místnost %s: smazána", mistnost.kod)
+        log.info("místnost %s: %s", mistnost.kod, udalost)
 
     def sal_slavy(self):
         if not self.soubor_salu.exists():
@@ -229,12 +258,17 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
     def api_sal_slavy():
         return uloziste.sal_slavy()
 
+    # async: ve vlákně by dvě založení najednou mohla překročit limit a mazání
+    # neaktivních místností by se srazilo s akcemi hráčů
     @aplikace.post("/api/mistnosti")
-    def zaloz(telo: Jmeno):
+    async def zaloz(telo: Jmeno):
         # jmeno se overi driv, nez mistnost vznikne: jinak by po chybe zustala
         # v pameti prazdna a kdo by se do ni pripojil, byl by zakladatel
         jmeno = ocisti_jmeno(telo.jmeno)
-        mistnost = uloziste.nova_mistnost()
+        try:
+            mistnost = uloziste.nova_mistnost()
+        except PlnyServer as chyba:
+            raise HTTPException(503, str(chyba)) from chyba
         token = secrets.token_urlsafe(16)
         mistnost.hraci.append({"jmeno": jmeno, "token": token})
         uloziste.uloz(mistnost)
@@ -272,12 +306,15 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
                 raise ChybaHry("Rozehranou hru nelze opustit.")
             token = mistnost.hraci[ja]["token"]
             del mistnost.hraci[ja]
-            for soket in mistnost.spojeni.pop(token, set()):
-                await soket.close()
+            sokety = mistnost.spojeni.pop(token, set())
+            # nejdřív uložit: během zavírání spojení by se neaktivní místnost
+            # mohla smazat a pozdější zápis by její soubor obnovil
             if mistnost.hraci:
                 uloziste.uloz(mistnost)
             else:
                 uloziste.smaz(mistnost)
+            for soket in sokety:
+                await soket.close()
             return True
         elif hra is None:
             raise ChybaHry("Hra ještě nezačala.")
@@ -308,8 +345,7 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
         ja = mistnost.hrac_podle_tokenu(token) if mistnost else None
         if ja is None:
             await websocket.send_json({"typ": "neplatne",
-                                       "zprava": "Do této hry nepatříš "
-                                                 "nebo už neexistuje."})
+                                       "zprava": TEXT_NEPLATNE})
             await websocket.close()
             return
 
@@ -321,6 +357,12 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
                     # KeyError: binarni zprava, ValueError: dlouha zprava nebo
                     # nevalidni JSON, RecursionError: prilis hluboko vnoreny JSON
                     zprava = await precti_zpravu(websocket)
+                    # smazaná místnost se nesmí akcí hráče znovu uložit
+                    if not uloziste.existuje(mistnost):
+                        await websocket.send_json({"typ": "neplatne",
+                                                   "zprava": TEXT_NEPLATNE})
+                        await websocket.close()
+                        break
                     ja = mistnost.hrac_podle_tokenu(token)
                     if ja is None:
                         break
@@ -345,7 +387,7 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
                 sokety.discard(websocket)
                 if not sokety:
                     del mistnost.spojeni[token]
-            if mistnost.kod in uloziste.mistnosti:
+            if uloziste.existuje(mistnost):
                 await rozesli(mistnost)
 
     @aplikace.get("/health")

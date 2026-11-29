@@ -5,10 +5,13 @@ Neviditelné znaky jsou v testech zapsané jako `\\u…`, aby byly v kódu vidě
 """
 
 import json
+import logging
+import time
 
 import pytest
+from fastapi import WebSocketDisconnect
 
-from rosady.server import MAX_BAJTU_ZPRAVY
+from rosady.server import MAX_BAJTU_ZPRAVY, MAX_MISTNOSTI, MAX_STARI_MISTNOSTI
 from tests.pomocne import klient, posledni_stav, zaloz_hru
 
 
@@ -143,3 +146,148 @@ def test_zprava_dlouha_presne_jako_limit_projde(slozka, vypln):
         ws.send_text(tah_o_velikosti(MAX_BAJTU_ZPRAVY, vypln))
         stav = posledni_stav(ws)
         assert stav["hra"]["sloupce"][1][0]["hrac"] == 0
+
+
+# ------------------------------------------------------------ počet místností
+
+PLNY_SERVER = {"detail": "Na serveru je moc rozehraných her, zkus to později."}
+
+
+def zapln_server(c):
+    """Založí tolik místností, kolik server dovolí; vrátí jejich kódy a tokeny."""
+    return [zaloz_hru(c, [f"Hráč {i}"]) for i in range(MAX_MISTNOSTI)]
+
+
+def zestarni(c, kod, stari):
+    """Posune čas poslední změny místnosti na `stari` sekund zpět."""
+    mistnost = c.app.state.uloziste.mistnosti[kod]
+    mistnost.zmeneno = time.time() - stari
+
+
+def zaloz(c):
+    return c.post("/api/mistnosti", json={"jmeno": "Další"})
+
+
+def test_limity_maji_hodnoty_ze_specifikace():
+    assert (MAX_BAJTU_ZPRAVY, MAX_MISTNOSTI) == (4096, 50)
+
+
+def test_mistnost_nad_limit_se_nezalozi(slozka):
+    c = klient(slozka)
+    hry = zapln_server(c)
+    mistnosti = c.app.state.uloziste.mistnosti
+    assert len(mistnosti) == MAX_MISTNOSTI
+    kody_pred = set(mistnosti)
+    soubory_pred = soubory_mistnosti(slozka)
+
+    odpoved = zaloz(c)
+
+    assert odpoved.status_code == 503
+    assert odpoved.json() == PLNY_SERVER
+    assert set(mistnosti) == kody_pred, "v paměti přibyla místnost"
+    assert soubory_mistnosti(slozka) == soubory_pred, "přibyl soubor"
+    # limit se týká jen zakládání, do hotové místnosti se dá připojit
+    kod = hry[0][0]
+    assert c.post(f"/api/mistnosti/{kod}/pripojit",
+                  json={"jmeno": "Host"}).status_code == 200
+
+
+def test_neplatne_jmeno_ma_na_plnem_serveru_prednost(slozka):
+    c = klient(slozka)
+    zapln_server(c)
+
+    odpoved = c.post("/api/mistnosti", json={"jmeno": "\u200b"})
+
+    assert odpoved.status_code == 400
+    assert odpoved.json() == {"detail": "Zadej jméno."}
+
+
+def test_limit_plati_i_po_restartu(slozka):
+    zapln_server(klient(slozka))
+
+    assert zaloz(klient(slozka)).status_code == 503
+
+
+def test_stara_mistnost_uvolni_misto(slozka, caplog):
+    c = klient(slozka)
+    hry = zapln_server(c)
+    mistnosti = c.app.state.uloziste.mistnosti
+    stara, token = hry[7]
+    # minuta rezervy, ať test nezávisí na rychlosti
+    zestarni(c, stara, MAX_STARI_MISTNOSTI + 60)
+    ostatni = set(mistnosti) - {stara}
+    caplog.clear()
+
+    odpoved = zaloz(c)
+
+    assert odpoved.status_code == 200
+    nova = odpoved.json()["kod"]
+    assert set(mistnosti) == ostatni | {nova}
+    assert {s.stem for s in soubory_mistnosti(slozka)} == set(mistnosti)
+    assert [z.getMessage() for z in caplog.records if z.name == "rosady"] == [
+        f"místnost {stara}: smazána po 14 dnech beze změny",
+        f"místnost {nova}: založena",
+    ]
+    assert all(z.levelno == logging.INFO for z in caplog.records
+               if z.name == "rosady")
+    # nový kód se mohl náhodou shodovat se smazaným, token ale neplatí nikdy
+    with c.websocket_connect(f"/ws/{stara}?token={token[0]}") as ws:
+        assert ws.receive_json()["typ"] == "neplatne"
+    assert zaloz(c).status_code == 503
+
+
+def test_mistnost_mladsi_14_dni_misto_neuvolni(slozka):
+    c = klient(slozka)
+    hry = zapln_server(c)
+    for kod, _ in hry:
+        zestarni(c, kod, MAX_STARI_MISTNOSTI - 60)
+
+    assert zaloz(c).status_code == 503
+    assert set(c.app.state.uloziste.mistnosti) == {kod for kod, _ in hry}
+
+
+def test_stara_kopie_souboru_pri_startu_nesmaze_platnou_mistnost(slozka):
+    c = klient(slozka)
+    kod, _ = zaloz_hru(c, ["A"])
+    platny = slozka / "data" / "mistnosti" / f"{kod}.json"
+    data = json.loads(platny.read_text("utf-8"))
+    data["zmeneno"] = time.time() - MAX_STARI_MISTNOSTI - 60
+    kopie = platny.with_name(f"{kod}-kopie.json")
+    kopie.write_text(json.dumps(data, ensure_ascii=False), "utf-8")
+
+    c2 = klient(slozka)
+
+    assert set(c2.app.state.uloziste.mistnosti) == {kod}
+    assert soubory_mistnosti(slozka) == {platny}
+
+
+def test_opustena_mistnost_uvolni_misto(slozka):
+    c = klient(slozka)
+    kod, tokeny = zapln_server(c)[0]
+    with c.websocket_connect(f"/ws/{kod}?token={tokeny[0]}") as ws:
+        posledni_stav(ws)
+        ws.send_json({"akce": "opustit"})
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
+
+    assert zaloz(c).status_code == 200
+
+
+@pytest.mark.parametrize("akce", ["start", "opustit"])
+def test_akce_ve_smazane_mistnosti_ji_neobnovi(slozka, akce):
+    c = klient(slozka)
+    stara, tokeny = zaloz_hru(c, ["A", "B"])
+    with c.websocket_connect(f"/ws/{stara}?token={tokeny[0]}") as ws:
+        posledni_stav(ws)
+        zestarni(c, stara, MAX_STARI_MISTNOSTI + 60)
+        nova = zaloz(c).json()["kod"]
+
+        ws.send_json({"akce": akce})
+
+        assert ws.receive_json() == {
+            "typ": "neplatne",
+            "zprava": "Do této hry nepatříš nebo už neexistuje."}
+        with pytest.raises(WebSocketDisconnect):
+            ws.receive_json()
+    assert set(c.app.state.uloziste.mistnosti) == {nova}
+    assert {s.stem for s in soubory_mistnosti(slozka)} == {nova}
