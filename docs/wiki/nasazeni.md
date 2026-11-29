@@ -61,6 +61,9 @@ sudo tailscale serve --http=8000 off
 | `smazána` | z lobby odešel poslední hráč |
 | `smazána po 14 dnech beze změny` | úklid při startu serveru |
 | `soubor nelze načíst (druh chyby)` (úroveň `WARNING`) | při startu, soubor `data/mistnosti/KOD.json` server přeskočil a nechal beze změny |
+| `hra skončila, ale do Sálu slávy se nezapsala` (úroveň `ERROR`) | dohraná hra při poškozeném `sal_slavy.json`, postup ve [správě her](sprava-her.md#poškozený-sál-slávy) |
+
+- Chyby Sálu slávy (úroveň `ERROR`) kód místnosti nemají: `Sál slávy: soubor nelze načíst (druh chyby)` a `Sál slávy: vynechané záznamy nečekaného tvaru: počet`.
 
 - Vedle nich jsou v logu provozní hlášky uvicornu (start a vypnutí, `connection open`, `connection closed`, chyby s výpisem zásobníku). Jména hráčů, tokeny ani IP adresy log neobsahuje: přístupový log vypíná `--no-access-log` v `Dockerfile` a řádky o WebSocketu zahazuje `rosady/logy.py`.
 - Kontrola (obě čísla musí být 0). `2>&1` je nutné, server píše na chybový výstup:
