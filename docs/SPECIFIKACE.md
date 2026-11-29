@@ -16,8 +16,8 @@ Hodnoty označené „návrh“ navrhla session. Změna je rozhodnutí Matouše.
 
 | Role | Kdo | Co smí |
 |---|---|---|
-| **Hráč** | kdo má platný token místnosti | vidět svou ruku a veřejný stav hry [kód] [test `test_pohled_skryva_cizi_karty`]; táhnout, jen když je na tahu [kód `Hra.vyloz`]; rozhodnout jen svůj Převlek nebo Zrádce [kód `_kontrola_volby`]; potvrdit výsledky kola za sebe [kód]; opustit lobby [kód] [test `test_opusteni_lobby`]; převzít roli zakladatele, když je zakladatel odpojený déle než 10 minut [KR-019] |
-| **Zakladatel** | hráč, který místnost založil (dnes vždy hráč s indexem 0) | vše jako hráč a navíc: spustit hru [kód] [test `test_lobby_a_start`]; pokračovat po kole za všechny [kód]; odebrat hráče v lobby [KR-018]; ukončit hru v jakékoli fázi [KR-018]; předat roli jinému hráči [KR-019]; vydat návratový odkaz odpojenému hráči [KR-008] |
+| **Hráč** | kdo má platný token místnosti | vidět svou ruku a veřejný stav hry [kód] [test `test_pohled_skryva_cizi_karty`]; táhnout, jen když je na tahu [test `test_hrac_mimo_tah_nevylozi`]; rozhodnout jen svůj Převlek nebo Zrádce [test `test_cizi_volbu_nikdo_jiny_nerozhodne`]; potvrdit výsledky kola za sebe [kód]; opustit lobby [kód] [test `test_opusteni_lobby`]; převzít roli zakladatele, když je zakladatel odpojený déle než 10 minut [KR-019] |
+| **Zakladatel** | hráč, který místnost založil (dnes vždy hráč s indexem 0) | vše jako hráč a navíc: spustit hru [test `test_lobby_a_start`, `test_start_od_nezakladatele_se_odmitne`]; pokračovat po kole za všechny [test `test_pokracovat_za_vsechny_od_nezakladatele_se_odmitne`]; odebrat hráče v lobby [KR-018]; ukončit hru v jakékoli fázi [KR-018]; předat roli jinému hráči [KR-019]; vydat návratový odkaz odpojenému hráči [KR-008] |
 | **Správce** | Matouš na serveru | nasazení, úprava a mazání souborů v `data/` podle [wiki](wiki/README.md). V aplikaci žádnou roli nemá. |
 
 - Zakladatel nemůže táhnout za jiné, vidět cizí ruku ani rozhodovat cizí Převlek a Zrádce.
@@ -82,7 +82,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 | | Scénář | Dnes |
 |---|---|---|
 | D1 | Založení a pozvání | funguje, chybí pole s odkazem na `http://` [KR-020] |
-| D2 | Partie do konce a Sál slávy | funguje, čas v Sálu slávy je UTC [KR-025], chybí testy [KR-002, KR-005, KR-017] |
+| D2 | Partie do konce a Sál slávy | funguje, čas v Sálu slávy je UTC [KR-025], chybí testy [KR-002, KR-005] |
 | D3 | Výpadek a restart | funguje, poškozený soubor místnosti nesmí shodit start [KR-021] |
 | D4 | Návrat z jiného zařízení | chybí [KR-008] |
 | D5 | Zakladatel odebere hráče a ukončí hru | chybí [KR-018] |
@@ -245,8 +245,8 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   - 2–6 hráčů, 6 kol, 3 karty v ruce, bonus specialisty 12,
   - kód místnosti má 4 znaky, místnost se smaže po 14 dnech nečinnosti,
   - jméno má 1–20 znaků.
-- **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Testy na odmítnutí [KR-017].
-- **Escapování** (BEZPECNOST §1): jména hráčů a záznamy se ve webu vkládají jen jako text (`h()`, `textContent`). `innerHTML` se smí použít jen pro konstanty z kódu (dnes `KORUNA`) [kód]. Test [KR-017].
+- **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Odmítnutí tahu mimo pořadí, cizí volby, `start` a `za_vsechny` od nezakladatele hlídá `tests/test_server.py` [test].
+- **Escapování** (BEZPECNOST §1): jména hráčů a záznamy se ve webu vkládají jen jako text (`h()`, `textContent`). `innerHTML` se smí použít jen pro konstanty z kódu (dnes `KORUNA`) [test `tests/test_web.py`]. Seznam povolených použití v testu smí jen klesat. Server jména neescapuje a posílá je jako text [test `test_jmeno_s_html_projde_do_stavu_jako_text`].
 
 ## 6. Nefunkční požadavky
 - **Kde běží:**
