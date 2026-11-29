@@ -114,7 +114,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
    - **Na konci:** všichni uvidí „Zakladatel hru ukončil.“ a vrátí se na úvod. Hra zmizí z *Moje hry* a v Sálu slávy nic nepřibude.
 6. **D6 Předání a převzetí role zakladatele** [KR-019].
    - Zakladatel ve hře předá roli jinému hráči (*Předat roli*). Nový zakladatel má korunu a jeho tlačítka (*Pokračovat za všechny*, *Ukončit hru*, *Vydat návratový odkaz*).
-   - Nový zakladatel zavře prohlížeč a 10 minut se nevrátí. Ostatní pak vidí **Převzít roli zakladatele** a kdo klikne první, je zakladatel.
+   - Při ručním testu se zkouší jen předání, převzetí hlídá E2E test (rozhodnutí 2026-11-29). Nový zakladatel zavře prohlížeč a 10 minut se nevrátí. Ostatní pak vidí **Převzít roli zakladatele** a kdo klikne první, je zakladatel.
    - **Na konci:** nový zakladatel vydá původnímu návratový odkaz (D4) a partie se dohraje.
 
 **Demo je hotové** (milník přechází do stavu „čeká na test“), když D1–D6 projdou v `tests/test_demo.py` v `run-tests` a náhled z aktuálního `staging` běží a projde v něm partie skriptem `scripts/smoke_partie.py` (úkol KR-030).
@@ -231,7 +231,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 
 ### 4.5 Návratový odkaz [KR-008]
 - Tvar `http://<adresa>/#KOD/<klic>`. Klíč je ve fragmentu, takže se neposílá na server ani do logů.
-- Klíč: `secrets.token_urlsafe(16)`. Na serveru se ukládá jen jeho SHA-256. Platí 24 hodin (návrh) a jen jednou. Nové vydání pro stejného hráče zruší předchozí.
+- Klíč: `secrets.token_urlsafe(16)`. Na serveru se ukládá jen jeho SHA-256. Platí 24 hodin a jen jednou (rozhodnutí 2026-11-29). Nové vydání pro stejného hráče zruší předchozí.
 - Web po otevření zavolá `POST /api/mistnosti/{kod}/navrat`, uloží nový token a přejde na `/#KOD`.
 
 ## 5. Pravidla a výpočty
@@ -279,7 +279,9 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 ## 8. Akceptace
 **Každý úkol:** `run-tests` projde a má testy podle sloupce „Kdo a kdy“ v tabulce 4.3. U nové akce to je povolený případ a každé odmítnutí.
 
-**M1 je hotový, když:**
+**Verze k vyzkoušení** (stav „čeká na test“): D1–D6 prošly jako E2E a náhled běží (§2a, KR-030). Demo se zkouší na PC a tabletu, mobil je odložený (rozhodnutí 2026-11-29).
+
+**M1 je hotový** (až po stavu „doladěno“, rozhodnutí 2026-11-29), **když:**
 1. úkoly M1 jsou v `main`: KR-011, KR-024, KR-013, KR-014 až KR-022, KR-025, KR-008, KR-002, KR-005,
 2. trvalá instance běží podle wiki a `GET /health` vrací `{"ok": true}`,
 3. Matouš odehrál 2–3 partie na aspoň dvou zařízeních a prošel ruční checklist ([wiki/testovani.md](wiki/testovani.md)),

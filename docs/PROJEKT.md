@@ -29,7 +29,7 @@ Královské rošády jsou česká verze karetní hry Ruse & Bruise (Gambit Royal
 
 ## Co je „hotovo“
 - **Nejbližší milník:** M1 „Rodinná partie“.
-- **Hotovo znamená:**
+- **Hotovo znamená** (rozhodnutí 2026-11-29: nejdřív demo D1–D6 v náhledu ve stavu „čeká na test“, body níže až po stavu „doladěno“)**:**
   - úkoly M1 v `TASKS.md` jsou sloučené do `main`,
   - trvalá instance z `main` běží na `http://server:8000` (viz wiki),
   - odehrané 2–3 partie na více zařízeních.
@@ -105,4 +105,3 @@ Novější rozhodnutí nahrazuje starší.
 ## Otevřené otázky pro Matouše
 Neblokují práci, vedoucí postupuje podle doporučení.
 1. Jména v Sálu slávy: „Matouš“ a „Matous“ jsou dva hráči. Doporučení: zatím nechat, sloučení se dělá ručně podle wiki ([wiki/sprava-her.md](wiki/sprava-her.md)). Jiná varianta je pevný seznam hráčů v konfiguraci.
-2. Platnost návratového odkazu (KR-008): doporučení 24 hodin a jen jedno použití.
