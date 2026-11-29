@@ -11,8 +11,12 @@
 | `tests/test_engine.py` | pravidla karet, vyhodnocení, skóre, 60 náhodných celých her včetně uložení a načtení |
 | `tests/test_nejednoznacna_pravidla.py` | rozhodnutí, která originální pravidla neříkají (README) |
 | `tests/test_server.py` | lobby, založení s neplatným jménem, cizí token (i mimo ASCII), tah, restart, neplatné zprávy, opuštění, katalog |
+| `tests/test_zavislosti.py` | všechny řádky `requirements*.txt` (kromě `-r`) mají pevnou verzi `==` |
 
 Nepokryté (stav 2026-11-28): web (`web/`), zápis do Sálu slávy a expirace (KR-002), Převlek, Zrádce a Pokračovat přes server, příprava obrázků, sestavení obrazu.
+
+## Audit závislostí
+2026-11-29: `pip-audit` nad všemi 29 pevnými verzemi z `requirements*.txt` nenašel žádnou známou zranitelnost [spuštěno].
 
 ## Ruční checklist partie
 Na náhledu ze `staging` před sloučením do `main`, nebo na trvalé instanci po aktualizaci. Aspoň dvě zařízení (PC a tablet nebo druhý prohlížeč v anonymním okně).
