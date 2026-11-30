@@ -1,11 +1,16 @@
-"""Hlídá, že web nevkládá data jako HTML (SPECIFIKACE §5, BEZPECNOST §1)."""
+"""Hlídá web: žádná data jako HTML (SPECIFIKACE §5, BEZPECNOST §1) a žádný
+obrázek s motivem obálky vydané hry (README, Licence a původ podkladů)."""
 
 import re
 from pathlib import Path
 
 import pytest
 
-APP_JS = Path(__file__).resolve().parent.parent / "web" / "app.js"
+WEB = Path(__file__).resolve().parent.parent / "web"
+APP_JS = WEB / "app.js"
+
+# části názvů souborů s motivem obálky (zdroje/obrazky/) i z nich odvozeného pozadi.webp
+OBRAZKY_OBALKY = (b"pozadi", b"main_cz")
 
 # Jediná povolená použití innerHTML, celé řádky bez odsazení. Seznam smí jen
 # klesat: nové použití sem nepatří, text se vkládá přes h() nebo textContent.
@@ -78,3 +83,31 @@ def test_kontrola_prijme_konstantu(zdroj):
         "let", "zastineni", "chybi"])
 def test_kontrola_odmitne_nekonstantu(zdroj):
     assert not koruna_je_konstanta(zdroj)
+
+
+def odkazy_na_obalku(slozka):
+    """Soubory ve složce, které mají obrázek obálky v názvu nebo v obsahu."""
+    nalezene = []
+    for cesta in sorted(slozka.rglob("*")):
+        if not cesta.is_file():
+            continue
+        nazev = cesta.relative_to(slozka).as_posix()
+        text = nazev.encode("utf-8") + b"\n" + cesta.read_bytes()
+        if any(obrazek in text.lower() for obrazek in OBRAZKY_OBALKY):
+            nalezene.append(nazev)
+    return nalezene
+
+
+def test_web_neodkazuje_na_obrazky_obalky():
+    assert APP_JS.is_file(), "složka web/ není, kde ji test čeká"
+    assert odkazy_na_obalku(WEB) == []
+
+
+@pytest.mark.parametrize("nazev, obsah", [
+    ("style.css", 'body { background: url("/obrazky/pozadi.webp"); }'),
+    ("index.html", '<img src="/obrazky/Main_CZ.large.png">'),
+    ("pozadi.webp", ""),
+])
+def test_kontrola_najde_obrazek_obalky(tmp_path, nazev, obsah):
+    (tmp_path / nazev).write_text(obsah, "utf-8")
+    assert odkazy_na_obalku(tmp_path) == [nazev]
