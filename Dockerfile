@@ -7,6 +7,9 @@ ENV PYTHONUNBUFFERED=1 \
     DATA_DIR=/data \
     OBRAZKY_DIR=/app/obrazky
 
+# bez souboru zóny by čas potichu zůstal v UTC, radši ať spadne sestavení
+RUN test -f "/usr/share/zoneinfo/$TZ"
+
 # server neběží jako root; UID a GID 1000 má na serveru vlastník složky data/
 RUN groupadd --gid 1000 rosady \
     && useradd --uid 1000 --gid 1000 --no-create-home --shell /usr/sbin/nologin rosady

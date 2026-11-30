@@ -82,7 +82,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 | | Scénář | Dnes |
 |---|---|---|
 | D1 | Založení a pozvání | funguje, chybí pole s odkazem na `http://` [KR-020] |
-| D2 | Partie do konce a Sál slávy | funguje |
+| D2 | Partie do konce a Sál slávy | funguje; místní čas v Sálu slávy zatím hlídá jen test, v sestaveném obrazu neověřen [KR-025] |
 | D3 | Výpadek a restart | funguje |
 | D4 | Návrat z jiného zařízení | chybí [KR-008] |
 | D5 | Zakladatel odebere hráče a ukončí hru | chybí [KR-018] |
@@ -160,7 +160,7 @@ Každý zápis jde přes dočasný soubor `.tmp` a přejmenování [kód `zapis_
 
 ### 3.3 `data/sal_slavy.json` [kód `Uloziste._zapis_do_salu`]
 Pole záznamů `{"datum": "RRRR-MM-DD HH:MM", "poradi": [{"jmeno", "body"}]}` v pořadí odehrání.
-- Čas je místní čas serveru. `Dockerfile` nastavuje `TZ=Europe/Prague` (rozhodnutí 2026-11-28) [test `test_dockerfile_nastavuje_casovou_zonu`, `test_datum_v_sali_slavy_je_mistni_cas`]; mimo Docker platí zóna počítače. Záznamy zapsané starším obrazem jsou v UTC a nepřepočítávají se.
+- Čas je místní čas serveru. `Dockerfile` nastavuje `TZ=Europe/Prague` (rozhodnutí 2026-11-28) a sestavení spadne, když obraz soubor zóny nemá [test `test_sestaveni_spadne_kdyz_v_obrazu_chybi_casova_zona`, `test_dockerfile_nastavuje_casovou_zonu`, `test_datum_v_sali_slavy_je_mistni_cas`]; mimo Docker platí zóna počítače. Záznamy zapsané starším obrazem jsou v UTC a nepřepočítávají se.
 - Hráči se poznají jen podle jména. Při shodě bodů vítězí všichni se shodou.
 - Zápis jde přes dočasný soubor `sal_slavy.tmp` a přejmenování [test `test_preruseny_zapis_salu_slavy_necha_puvodni_soubor`].
 - **Poškozený soubor** (nejde přečíst, není to JSON nebo to není pole): `GET /api/sal-slavy` vrátí prázdné pole, soubor se nepřepíše a chyba jde do logu. Dohraná hra doběhne, do Sálu slávy se nezapíše a v souboru místnosti zůstane `zapsano_do_salu: false` [test `test_poskozeny_sal_slavy_neshodi_cteni_ani_dohrani`, `test_necitelny_sal_slavy_neshodi_cteni_ani_dohrani`]. Server zápis sám nezopakuje, správce ho doplní ručně ([wiki](wiki/sprava-her.md)).
@@ -268,7 +268,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   Postup je ve [wiki/nasazeni.md](wiki/nasazeni.md).
 - **Kontejner:**
   - server běží pod neprivilegovaným uživatelem s UID a GID 1000 (vlastník `data/` na serveru) a zapisuje jen do `/data` [test `test_kontejner_bezi_pod_neprivilegovanym_uzivatelem`, `test_data_patri_uzivateli_driv_nez_vznikne_volume`],
-  - časová zóna je `Europe/Prague`,
+  - časová zóna je `Europe/Prague` [test `test_dockerfile_nastavuje_casovou_zonu`],
   - font Canterbury, návrhy grafiky, starý generátor a pozadí `pozadi_*` se do obrazu nekopírují (`.dockerignore`) [test `test_podklad_nepatri_do_obrazu`].
 - **Přístup:** jen tailnet. Žádné veřejné adresy ani Funnel.
 - **Objem:** jednotky současně rozehraných her. Stav je v paměti procesu, proto běží jeden proces uvicornu (žádné workery navíc).

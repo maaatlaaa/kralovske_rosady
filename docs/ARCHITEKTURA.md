@@ -46,7 +46,7 @@ Hra není portál. Z `self_hosting/docs/portaly/` platí principy z BEZPECNOST a
 | BEZPECNOST §5 autorizace | ano | engine hlídá tah a volbu, místnost zakladatele [kód]; odmítnutí přes WebSocket [test `tests/test_server.py`] a bez serveru [test `tests/test_mistnosti.py`] |
 | BEZPECNOST §10 logy | ano | log bez tokenů, IP a jmen: vypnutý přístupový log a filtr v `rosady/logy.py` [test `tests/test_logy.py`] |
 | BEZPECNOST §13 závislosti | ano | přímé i nepřímé závislosti mají pevnou verzi (`==`) [kód], test `tests/test_zavislosti.py` |
-| BEZPECNOST §9 provoz kontejneru | ano | kontejner běží pod UID a GID 1000, font Canterbury, návrhy, starý generátor a pozadí v obrazu nejsou [test `tests/test_docker.py`]; ilustrace z `karty_podklady` bez doložené licence v obrazu zůstávají, web je potřebuje (M2) |
+| BEZPECNOST §9 provoz kontejneru | ano | kontejner běží pod UID a GID 1000, font Canterbury, návrhy, starý generátor a pozadí se do obrazu nekopírují [test `tests/test_docker.py` kontroluje `Dockerfile` a `.dockerignore`, obraz nesestavuje]; ilustrace z `karty_podklady` bez doložené licence v obrazu zůstávají, web je potřebuje (M2) |
 | BEZPECNOST §15 limity | částečně | zpráva WS nejvýš 4096 B a nejvýš 50 místností [test `tests/test_limity.py`]; založení s neplatným jménem místnost nevytvoří [test `test_zalozeni_s_neplatnym_jmenem_nevytvori_mistnost`]; limit četnosti požadavků podle IP není |
 | BEZPECNOST §2, §3, §6, §7, §11 | ne | není SQL, formuláře s cookies, přesměrování, upload ani e-maily. CSRF nehrozí: identita je token v těle a URL, ne cookie. |
 | ZAKLAD §2 role | ano, zjednodušeně | hráč, zakladatel (SPECIFIKACE §1) |

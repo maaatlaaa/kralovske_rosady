@@ -83,6 +83,17 @@ def test_dockerfile_nastavuje_casovou_zonu():
     assert promenne_prostredi().get("TZ") == ZONA
 
 
+def test_sestaveni_spadne_kdyz_v_obrazu_chybi_casova_zona():
+    instrukce = instrukce_dockerfile()
+    kontrola = ("RUN", 'test -f "/usr/share/zoneinfo/$TZ"')
+    assert kontrola in instrukce, \
+        "Dockerfile neověřuje, že obraz nastavenou zónu zná"
+    zona = next(poradi for poradi, (nazev, zbytek) in enumerate(instrukce)
+                if nazev == "ENV" and f"TZ={ZONA}" in zbytek)
+    assert zona < instrukce.index(kontrola), \
+        "kontrola musí přijít až po nastavení TZ"
+
+
 @pytest.fixture
 def zona_z_dockerfile(monkeypatch):
     """Přepne proces testů do zóny, se kterou běží kontejner."""
