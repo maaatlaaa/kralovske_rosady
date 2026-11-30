@@ -23,7 +23,7 @@ from websockets.exceptions import InvalidStatus
 from websockets.sync.client import connect
 
 from rosady.engine import KONEC, Hra
-from rosady.server import MAX_STARI_MISTNOSTI
+from rosady.mistnosti import MAX_STARI_MISTNOSTI
 from tests.pomocne import klient, nahodny_krok, posledni_stav, zaloz_hru
 
 KOREN = Path(__file__).resolve().parent.parent
