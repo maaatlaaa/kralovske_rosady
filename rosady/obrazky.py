@@ -18,7 +18,6 @@ from .karty import KARTY, KATEGORIE
 
 VELIKOST_ILUSTRACE = 512
 VELIKOST_ZNAKU = 128
-SIRKA_POZADI = 1600
 
 
 def _uloz(zdroj, cil, max_rozmer):
@@ -45,8 +44,6 @@ def priprav(zdroje, cil):
         znak = KARTY[info["specialista"]]["soubor"]
         pocet += _uloz(podklady / f"{znak}_znak.png", cil / "znaky" / f"{znak}.webp",
                        (VELIKOST_ZNAKU, VELIKOST_ZNAKU))
-    pocet += _uloz(zdroje / "pozadi_hlavni_menu.png", cil / "pozadi.webp",
-                   (SIRKA_POZADI, SIRKA_POZADI))
     return pocet
 
 

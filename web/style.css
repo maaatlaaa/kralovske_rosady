@@ -38,8 +38,7 @@ body {
   font-family: "Alegreya", Georgia, "Times New Roman", serif;
   font-variant-numeric: lining-nums;
   color: var(--text);
-  background: #2a1a0f url("/obrazky/pozadi.webp") center / cover fixed;
-  background-blend-mode: multiply;
+  background: #2a1a0f;
   line-height: 1.4;
 }
 

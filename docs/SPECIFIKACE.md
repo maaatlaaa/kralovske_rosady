@@ -191,7 +191,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 | `GET /health` | – | `{"ok": true}` (Docker `HEALTHCHECK`) | – |
 | `GET /` | – | `web/index.html` | – |
 | `GET /static/…` | – | soubory z `web/` | – |
-| `GET /obrazky/…` | – | `ilustrace/<soubor>.webp`, `znaky/<soubor>.webp`, `pozadi.webp` z `OBRAZKY_DIR` | – |
+| `GET /obrazky/…` | – | `ilustrace/<soubor>.webp`, `znaky/<soubor>.webp` z `OBRAZKY_DIR` | – |
 
 - Kód místnosti se v cestě porovnává bez ohledu na velikost písmen.
 - Jméno se ořízne a vnitřní mezery se sloučí. Pak se z něj smažou řídicí a neviditelné znaky (Unicode kategorie Cc a Cf) a mezery, které po nich zbyly, se znovu oříznou a sloučí [test `test_z_jmena_se_smazou_neviditelne_znaky`]. Tabulátor a konec řádku se berou jako mezera.
