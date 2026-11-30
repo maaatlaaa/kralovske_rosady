@@ -18,6 +18,7 @@
 | `tests/test_logy.py` | log bez tokenů, IP a jmen: `--no-access-log` v `Dockerfile`, události místností a chyby načtení v logu aplikace, výstup skutečného uvicornu spuštěného s přepínači z `Dockerfile` (založení, tah, platný i neplatný token, neznámá cesta) |
 | `tests/test_web.py` | `web/app.js` používá `innerHTML` jen s konstantou `KORUNA` |
 | `tests/test_zavislosti.py` | všechny řádky `requirements*.txt` (kromě `-r`) mají pevnou verzi `==` |
+| `tests/test_docker.py` | `Dockerfile` má `USER 1000:1000`, `TZ=Europe/Prague` a předá `/data` před `VOLUME`; `.dockerignore` vyřadí podklady mimo obraz a nic potřebného; datum v Sálu slávy v zóně z `Dockerfile` je místní. Obraz se nesestavuje |
 
 Nepokryté (stav 2026-11-29): chování webu v prohlížeči (`web/`), příprava obrázků, sestavení obrazu.
 
