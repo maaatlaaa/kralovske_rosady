@@ -252,7 +252,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   - při shodě bodů na konci hry vítězí všichni se shodou,
   - Poustevník nemá spodní hranici,
   - hráč bez karet v ruce se přeskakuje, a když nemá karty nikdo, kolo končí.
-- **Konstanty** (`rosady/karty.py`, `rosady/engine.py`, `rosady/server.py`):
+- **Konstanty** (`rosady/karty.py`, `rosady/engine.py`, `rosady/mistnosti.py`, `rosady/uloziste.py`, `rosady/server.py`):
   - 2–6 hráčů, 6 kol, 3 karty v ruce, bonus specialisty 12,
   - kód místnosti má 4 znaky, místnost se smaže po 14 dnech nečinnosti,
   - nejvýš 50 místností najednou, zpráva WebSocketu nejvýš 4096 bajtů,
@@ -268,7 +268,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   Postup je ve [wiki/nasazeni.md](wiki/nasazeni.md).
 - **Přístup:** jen tailnet. Žádné veřejné adresy ani Funnel.
 - **Objem:** jednotky současně rozehraných her. Stav je v paměti procesu, proto běží jeden proces uvicornu (žádné workery navíc).
-- **Limity** (BEZPECNOST §15, návrh hodnot, konstanty `MAX_BAJTU_ZPRAVY` a `MAX_MISTNOSTI` v `rosady/server.py`):
+- **Limity** (BEZPECNOST §15, návrh hodnot, konstanty `MAX_BAJTU_ZPRAVY` v `rosady/server.py` a `MAX_MISTNOSTI` v `rosady/uloziste.py`):
   - zpráva WebSocketu nejvýš 4096 bajtů (v UTF-8), delší dostane `chyba` „Neplatná akce.“, nic se neprovede a spojení zůstane [test `test_dlouha_zprava_se_odmitne_a_dalsi_tah_projde`, `test_zprava_dlouha_presne_jako_limit_projde`],
   - zprávu nad 16 MiB odmítne už uvicorn (výchozí `--ws-max-size`) a spojení zavře s kódem 1009 [spuštěno 2026-11-29: uvicorn 0.55.0]; web se pak sám připojí znovu,
   - nejvýš 50 místností najednou (počítají se i lobby a dohrané hry), další založení vrátí 503 „Na serveru je moc rozehraných her, zkus to později.“ [test `test_mistnost_nad_limit_se_nezalozi`]. Připojení do existující místnosti limit neomezuje,

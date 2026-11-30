@@ -10,7 +10,7 @@ import pytest
 from fastapi import WebSocketDisconnect
 
 from rosady.engine import KONEC, POCET_KOL, Hra
-from rosady.server import MAX_STARI_MISTNOSTI
+from rosady.mistnosti import MAX_STARI_MISTNOSTI
 from tests.pomocne import klient, nahodny_krok, posledni_stav, zaloz_hru
 
 
@@ -633,7 +633,7 @@ def test_nova_mistnost_neprepise_nenacteny_soubor(slozka, monkeypatch):
     c = klient(slozka)
     # los kódu: nejdřív kód poškozeného souboru, potom volný
     pismena = iter("JJJJKKKK")
-    monkeypatch.setattr("rosady.server.secrets.choice",
+    monkeypatch.setattr("rosady.uloziste.secrets.choice",
                         lambda znaky: next(pismena))
 
     kod, _ = zaloz_hru(c, ["A"])

@@ -12,7 +12,9 @@ import time
 import pytest
 from fastapi import WebSocketDisconnect
 
-from rosady.server import MAX_BAJTU_ZPRAVY, MAX_MISTNOSTI, MAX_STARI_MISTNOSTI
+from rosady.mistnosti import MAX_STARI_MISTNOSTI
+from rosady.server import MAX_BAJTU_ZPRAVY
+from rosady.uloziste import MAX_MISTNOSTI
 from tests.pomocne import klient, posledni_stav, zaloz_hru
 
 
