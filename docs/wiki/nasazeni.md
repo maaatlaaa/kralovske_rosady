@@ -43,7 +43,7 @@ curl -s http://127.0.0.1:8000/health
 Rozehrané hry přežijí: stav je v `data/` a po startu se načte. Hráčům se spojení na chvíli přeruší a web se sám připojí znovu.
 
 ### Data po starším kontejneru
-Obraz bez KR-025 běžel jako root, takže jím založené soubory patří rootovi. Nový kontejner je nepřepíše: hru nejde založit ani uložit, případně server vůbec nenaběhne. `/health` může přitom vracet `ok`. Pomůže jednou předat soubory uživateli 1000 (při zastaveném serveru):
+Obraz bez KR-025 běžel jako root, takže jím založené soubory a složky patří rootovi. Do složek roota nový kontejner nezapíše: hru nejde založit ani uložit, případně server vůbec nenaběhne. `/health` může přitom vracet `ok`, na data se nedívá [kód `zdravi`]. Pomoct má jednorázové předání souborů uživateli 1000 při zastaveném serveru (odhad: postup v Dockeru zatím nikdo nevyzkoušel):
 ```bash
 cd /srv/projects/kralovske_rosady
 docker compose stop
@@ -61,7 +61,7 @@ sudo tailscale serve --http=8000 off
 ## Náhled ze staging
 - Spouští a zastavuje se v rozcestníku na přehledu (`http://server:7100`). Popis je v `self_hosting/server/services/preview/README.md`.
 - Hry v náhledu jsou jen na zkoušení. Úplný úklid včetně dat: `docker compose -p preview-kralovske_rosady down -v`.
-- Volume náhledu založený obrazem bez KR-025 patří rootovi. Po první obnově náhledu na nový obraz ho smaž příkazem výše a náhled spusť znovu (nový prázdný volume dostane správného vlastníka).
+- Volume náhledu založený obrazem bez KR-025 patří rootovi, takže po obnově náhledu na nový obraz do něj server nezapíše. Pomoct má smazání volume příkazem výše a nové spuštění náhledu (odhad: v Dockeru neověřeno). Mazání dat rozhoduje Matouš. Rozhodnutí 2026-11-29 počítá se smazáním volume před testem M1; jestli se smaže hned po sloučení KR-025, zatím rozhodnuté není.
 
 ## Logy
 - `docker logs kralovske-rosady`.
