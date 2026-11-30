@@ -44,3 +44,11 @@ Na serveru je nejvýš 50 místností, počítají se i opuštěná lobby a dohr
   ```
   Kopii `.puvodni` po kontrole na webu smaž (`sudo rm`). Data se nezálohují, takže je to jediná pojistka.
 - Nedohrané a ukončené hry se do Sálu slávy nezapisují.
+
+### Poškozený Sál slávy
+Když soubor nejde přečíst nebo to není pole, web ukazuje „Zatím se nedohrála žádná hra.“ a v logu je `Sál slávy: soubor nelze načíst (druh chyby)`. Server soubor nepřepisuje a hry dál dobíhají, jen se nezapisují. Jeden vadný záznam v jinak platném poli se na webu vynechá (`Sál slávy: vynechané záznamy nečekaného tvaru`), ostatní fungují.
+
+Oprava: stejný postup jako u sloučení jmen. Hry, které mezitím skončily, server sám nedoplní. Poznáš je v logu podle `místnost KOD: hra skončila, ale do Sálu slávy se nezapsala`. Výsledek je v `data/mistnosti/KOD.json`: `hra.poradi` je pořadí (`hrac` = index, `body`), jméno je v `hra.hraci[index].jmeno`. Přidej ho na konec pole ve tvaru záznamu. Udělej to do 14 dní od konce hry, potom server místnost smaže. Soubor místnosti obsahuje i tokeny hráčů, nikam ho nekopíruj.
+
+## Server přeskočil soubor místnosti
+V logu je `místnost KOD: soubor nelze načíst (druh chyby)`. Hra v aplikaci není, ostatní běží dál. Soubor `data/mistnosti/KOD.json` zůstává beze změny: buď ho při zastaveném serveru oprav (formát: [SPECIFIKACE](../SPECIFIKACE.md) §3.1), nebo smaž.

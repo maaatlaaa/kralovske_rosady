@@ -47,7 +47,7 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
    - Zakladatel může pokračovat za všechny. Nové kolo začne, až potvrdí všichni.
 6. **Konec hry a Sál slávy.**
    - Po 6. kole ukáže web konečné pořadí.
-   - Server zapíše jeden záznam do `data/sal_slavy.json` (jen jednou, příznak `zapsano_do_salu`) [test `test_dohrana_hra_je_v_sali_slavy_s_poradim_a_body`, `test_opakovane_ulozeni_zaznam_v_sali_slavy_nezdvoji`, `test_po_restartu_se_zaznam_v_sali_slavy_nezdvoji`].
+   - Server zapíše jeden záznam do `data/sal_slavy.json` (jen jednou, příznak `zapsano_do_salu`) [test `test_dohrana_hra_je_v_sali_slavy_s_poradim_a_body`, `test_opakovane_ulozeni_zaznam_v_sali_slavy_nezdvoji`, `test_po_restartu_se_zaznam_v_sali_slavy_nezdvoji`]. S poškozeným souborem hra doběhne, ale nezapíše se (§3.3).
    - Web na úvodní stránce ukazuje počty vítězství a odehrané hry (`GET /api/sal-slavy`).
 7. **Návrat po výpadku na stejném zařízení.**
    - Při ztrátě spojení web ukáže pruh *odpojeno* a znovu se připojuje s prodlevou 1 s, zdvojovanou až na 15 s.
@@ -83,7 +83,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 |---|---|---|
 | D1 | Založení a pozvání | funguje, chybí pole s odkazem na `http://` [KR-020] |
 | D2 | Partie do konce a Sál slávy | funguje, čas v Sálu slávy je UTC [KR-025] |
-| D3 | Výpadek a restart | funguje, poškozený soubor místnosti nesmí shodit start [KR-021] |
+| D3 | Výpadek a restart | funguje |
 | D4 | Návrat z jiného zařízení | chybí [KR-008] |
 | D5 | Zakladatel odebere hráče a ukončí hru | chybí [KR-018] |
 | D6 | Předání a převzetí role zakladatele | chybí [KR-019] |
@@ -133,7 +133,12 @@ Data jsou JSON soubory v `DATA_DIR` (výchozí `data/`, v Dockeru `/data`). Žá
 | `zakladatel` | celé číslo | [KR-019] index zakladatele, chybí = 0 |
 | `navraty` | objekt | [KR-008] `{"<index hráče>": {"hash": sha256 klíče hex, "plati_do": Unix s}}`, chybí = `{}`, pro hráče nejvýš jeden platný |
 
-Zápis jde přes dočasný soubor `.tmp` a přejmenování [kód `Uloziste.uloz`].
+Každý zápis jde přes dočasný soubor `.tmp` a přejmenování [kód `zapis_atomicky`] [test `test_preruseny_druhy_zapis_mistnosti_necha_citelny_soubor`].
+
+**Načtení při startu** [kód `Uloziste._nacti`, `Mistnost.ze_slovniku`]:
+- Soubor, který nejde přečíst jako JSON nebo nemá čekaný tvar, server přeskočí, zapíše varování do logu a nechá ho beze změny. Nesmaže ho ani jako neaktivní [test `test_poskozeny_soubor_mistnosti_server_preskoci`, `test_mistnost_necekaneho_tvaru_server_preskoci`, `test_stary_soubor_necekaneho_tvaru_se_nesmaze`].
+- Kontroluje se: `kod` je řetězec, `hraci` pole s textovým `jmeno` a `token`, `zmeneno` číslo, `hra` je `null` nebo má všechna pole 3.2 a jde z ní sestavit pohled každého hráče. Jiné hodnoty uvnitř stavu hry se neověřují.
+- Kód přeskočeného souboru nedostane žádná nová místnost, takže se soubor nepřepíše [test `test_nova_mistnost_neprepise_nenacteny_soubor`].
 
 ### 3.2 Stav hry `hra` [kód `Hra.do_slovniku`]
 | Pole | Typ | Význam |
@@ -157,7 +162,9 @@ Zápis jde přes dočasný soubor `.tmp` a přejmenování [kód `Uloziste.uloz`
 Pole záznamů `{"datum": "RRRR-MM-DD HH:MM", "poradi": [{"jmeno", "body"}]}` v pořadí odehrání.
 - Čas je čas kontejneru. Dnes nemá nastavenou zónu, takže je v UTC [spuštěno 2026-11-28: `python:3.12-slim` hlásí `UTC`]. Po [KR-025] je zóna `Europe/Prague` (rozhodnutí 2026-11-28).
 - Hráči se poznají jen podle jména. Při shodě bodů vítězí všichni se shodou.
-- Zápis je dnes přímý, ne přes dočasný soubor. Atomický zápis řeší [KR-021].
+- Zápis jde přes dočasný soubor `sal_slavy.tmp` a přejmenování [test `test_preruseny_zapis_salu_slavy_necha_puvodni_soubor`].
+- **Poškozený soubor** (nejde přečíst, není to JSON nebo to není pole): `GET /api/sal-slavy` vrátí prázdné pole, soubor se nepřepíše a chyba jde do logu. Dohraná hra doběhne, do Sálu slávy se nezapíše a v souboru místnosti zůstane `zapsano_do_salu: false` [test `test_poskozeny_sal_slavy_neshodi_cteni_ani_dohrani`, `test_necitelny_sal_slavy_neshodi_cteni_ani_dohrani`]. Server zápis sám nezopakuje, správce ho doplní ručně ([wiki](wiki/sprava-her.md)).
+- **Záznam nečekaného tvaru** v jinak platném poli: `GET` ho vynechá a zapíše chybu do logu. V souboru zůstane a nové záznamy se přidávají dál [test `test_vadny_zaznam_v_sali_slavy_se_neukaze_ani_nesmaze`]. Čekaný tvar: `datum` je řetězec, `poradi` neprázdné pole, každé místo má textové `jmeno` a celočíselné `body`.
 
 ### 3.4 Prohlížeč (`localStorage`) [kód `web/app.js`]
 - `rosady_hry`: `{KOD: {token, jmeno, datum}}`.
@@ -177,7 +184,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 | Metoda a cesta | Tělo | Odpověď | Chyby |
 |---|---|---|---|
 | `GET /api/katalog` | – | `{karty: {název: {soubor, hodnota, kdy, kratky, popis}}, kategorie: {název: {barva, soubor, specialista}}, barvy: [{nazev, hex, popis}], bonus_specialisty}` | – |
-| `GET /api/sal-slavy` | – | pole záznamů 3.3 | – |
+| `GET /api/sal-slavy` | – | pole záznamů 3.3; z poškozeného souboru prázdné pole | – |
 | `POST /api/mistnosti` | `{jmeno}` | `{kod, token}` | 400 prázdné jméno, 422 délka, 503 „Na serveru je moc rozehraných her, zkus to později.“ (§6 Limity) |
 | `POST /api/mistnosti/{kod}/pripojit` | `{jmeno}` | `{kod, token}`, všem se rozešle stav | 404 kód neexistuje, 409 hra začala / plno / jméno je obsazené, 400, 422 |
 | `POST /api/mistnosti/{kod}/navrat` | `{klic}` | [KR-008] `{kod, token, jmeno}` | 404 „Odkaz neplatí. Požádej zakladatele o nový.“ |
@@ -269,7 +276,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   - limit podle IP adresy není.
 - **Logy** (BEZPECNOST §10, NALEZY N-012):
   - log neobsahuje tokeny, návratové klíče, IP adresy ani jména hráčů [test `test_vystup_serveru_neobsahuje_token_ip_ani_jmeno`, `test_log_pri_hre_neobsahuje_token_ani_jmeno`],
-  - aplikace (logger `rosady`) píše s časem a úrovní jen události místnosti: založení, start, konec hry, smazání a chybu načtení, vždy s kódem místnosti. U chyby načtení je navíc jen druh výjimky, ne její text [test `tests/test_logy.py`],
+  - aplikace (logger `rosady`) píše s časem a úrovní jen události místnosti (založení, start, konec hry, smazání a chybu načtení, vždy s kódem místnosti) a chyby Sálu slávy (§3.3). U chyby načtení je navíc jen druh výjimky, ne její text [test `tests/test_logy.py`],
   - přístupový log uvicornu je vypnutý (`--no-access-log` v `Dockerfile`) [test `test_dockerfile_vypina_pristupovy_log`],
   - řádky `IP - "WebSocket /ws/KOD?token=…"` píše uvicorn do logu `uvicorn.error`, takže je `--no-access-log` nevypne [spuštěno 2026-11-29: uvicorn 0.55.0]. Zahazuje je filtr v `rosady/logy.py`,
   - provozní hlášky uvicornu (start, `connection open`, chyby) zůstávají,
@@ -277,7 +284,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 - **Zálohy:** nedělají se (rozhodnutí 2026-11-28). Ztráta `data/` znamená ztrátu rozehraných her a Sálu slávy.
 - **Osobní údaje:** jen jména, která hráči sami zadají. Žádné účty, e-maily, analytika ani cookies.
 - **Prohlížeče:** současné prohlížeče na PC a tabletu. CSS používá `container-type`, `color-mix` a `<dialog>`, takže prohlížeč musí být zhruba z roku 2023 nebo novější (odhad). Mobil se zatím neladí.
-- **Spolehlivost:** restart serveru hru nepřeruší. Poškozený soubor místnosti nesmí zabránit startu: prázdný, useknutý, textový nebo ne-UTF-8 soubor server přeskočí [test `test_poskozeny_soubor_mistnosti_server_preskoci`], ostatní případy [KR-021].
+- **Spolehlivost:** restart serveru hru nepřeruší. Poškozený soubor místnosti nesmí zabránit startu (§3.1). Poškozený Sál slávy nesmí shodit jeho čtení ani dohrání hry (§3.3).
 
 ## 7. Mimo rozsah
 - Mobilní úpravy plochy (KR-009) a instalace na plochu (KR-010).

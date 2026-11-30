@@ -43,12 +43,37 @@ MAX_MISTNOSTI = 50        # nejvíc místností najednou, i v lobby a dohraných
 
 TEXT_NEPLATNE = "Do této hry nepatříš nebo už neexistuje."
 SMAZANA_NEAKTIVNI = "smazána po 14 dnech beze změny"   # hláška do logu
+# co vyhodí čtení souboru, který je poškozený nebo má nečekaný tvar
+CHYBY_OBSAHU = (ValueError, KeyError, TypeError, AttributeError, IndexError,
+                OverflowError, RecursionError)
 
 log = logging.getLogger("rosady")
 
 
 class PlnyServer(Exception):
     """Další místnost už založit nejde; text výjimky je pro hráče."""
+
+
+def zapis_atomicky(soubor: Path, text: str):
+    """Zapíše přes dočasný soubor a přejmenování, ať nezůstane napůl zapsaný."""
+    docasny = soubor.with_suffix(".tmp")
+    docasny.write_text(text, "utf-8")
+    docasny.replace(soubor)
+
+
+def je_misto_v_poradi(misto) -> bool:
+    return (isinstance(misto, dict) and isinstance(misto.get("jmeno"), str)
+            and type(misto.get("body")) is int)
+
+
+def je_zaznam_salu(zaznam) -> bool:
+    """Jestli má záznam Sálu slávy tvar, se kterým počítá web (SPECIFIKACE §3.3)."""
+    if not isinstance(zaznam, dict) or not isinstance(zaznam.get("datum"), str):
+        return False
+    poradi = zaznam.get("poradi")
+    if not isinstance(poradi, list) or not poradi:
+        return False
+    return all(je_misto_v_poradi(misto) for misto in poradi)
 
 
 class Mistnost:
@@ -97,13 +122,29 @@ class Mistnost:
 
     @classmethod
     def ze_slovniku(cls, data):
+        """Obnoví místnost; na nečekaný tvar dat vyhodí jednu z CHYBY_OBSAHU."""
         mistnost = cls(data["kod"])
         mistnost.hraci = data["hraci"]
         mistnost.zmeneno = data["zmeneno"]
         mistnost.zapsano_do_salu = data.get("zapsano_do_salu", False)
-        if data["hra"]:
+        if data["hra"] is not None:
             mistnost.hra = Hra.ze_slovniku(data["hra"])
+        mistnost._over_tvar()
         return mistnost
+
+    def _over_tvar(self):
+        """Odmítne načtená data, se kterými by server spadl až za běhu."""
+        if not isinstance(self.kod, str) or not isinstance(self.hraci, list):
+            raise TypeError("kód musí být řetězec a hráči pole")
+        for hrac in self.hraci:
+            if not (isinstance(hrac["jmeno"], str)
+                    and isinstance(hrac["token"], str)):
+                raise TypeError("jméno a token hráče musí být řetězce")
+        if type(self.zmeneno) not in (int, float):
+            raise TypeError("čas změny musí být číslo")
+        # pohled čte většinu stavu hry, takže chybějící údaj se ukáže už tady
+        for ja in range(len(self.hraci)):
+            self.pohled(ja)
 
 
 class Uloziste:
@@ -121,12 +162,14 @@ class Uloziste:
         for soubor in self.slozka_mistnosti.glob("*.json"):
             try:
                 mistnost = Mistnost.ze_slovniku(json.loads(soubor.read_text("utf-8")))
-            except (ValueError, KeyError) as chyba:
+                # příliš velké číslo v čase změny spadne až při porovnání
+                neaktivni = mistnost.je_neaktivni(time.time())
+            except CHYBY_OBSAHU as chyba:
                 # text výjimky se neloguje, může v něm být obsah souboru
                 log.warning("místnost %s: soubor nelze načíst (%s)",
                             soubor.stem, type(chyba).__name__)
                 continue
-            if mistnost.je_neaktivni(time.time()):
+            if neaktivni:
                 # maže se přečtený soubor: u kopie se stejným kódem by smazání
                 # podle kódu vzalo i ten platný
                 soubor.unlink()
@@ -149,19 +192,24 @@ class Uloziste:
                              "zkus to později.")
         while True:
             kod = "".join(secrets.choice(ZNAKY_KODU) for _ in range(4))
-            if kod not in self.mistnosti:
+            # soubor, který se nepodařilo načíst, nová místnost nesmí přepsat
+            if (kod not in self.mistnosti
+                    and not self._soubor_mistnosti(kod).exists()):
                 break
         mistnost = Mistnost(kod)
         self.mistnosti[kod] = mistnost
         return mistnost
 
+    def _soubor_mistnosti(self, kod) -> Path:
+        return self.slozka_mistnosti / f"{kod}.json"
+
+    def _zapis_mistnost(self, mistnost):
+        zapis_atomicky(self._soubor_mistnosti(mistnost.kod),
+                       json.dumps(mistnost.do_slovniku(), ensure_ascii=False))
+
     def uloz(self, mistnost):
         mistnost.zmeneno = time.time()
-        soubor = self.slozka_mistnosti / f"{mistnost.kod}.json"
-        docasny = soubor.with_suffix(".tmp")
-        docasny.write_text(json.dumps(mistnost.do_slovniku(), ensure_ascii=False),
-                           "utf-8")
-        docasny.replace(soubor)
+        self._zapis_mistnost(mistnost)
         if (mistnost.hra and mistnost.hra.faze == KONEC
                 and not mistnost.zapsano_do_salu):
             self._zapis_do_salu(mistnost)
@@ -172,28 +220,54 @@ class Uloziste:
 
     def smaz(self, mistnost, udalost="smazána"):
         self.mistnosti.pop(mistnost.kod, None)
-        (self.slozka_mistnosti / f"{mistnost.kod}.json").unlink(missing_ok=True)
+        self._soubor_mistnosti(mistnost.kod).unlink(missing_ok=True)
         log.info("místnost %s: %s", mistnost.kod, udalost)
 
     def sal_slavy(self):
+        """Záznamy pro web; co je poškozené, vynechá a zapíše chybu do logu."""
+        zaznamy = self._precti_sal()
+        if zaznamy is None:
+            return []
+        platne = [zaznam for zaznam in zaznamy if je_zaznam_salu(zaznam)]
+        if len(platne) < len(zaznamy):
+            log.error("Sál slávy: vynechané záznamy nečekaného tvaru: %d",
+                      len(zaznamy) - len(platne))
+        return platne
+
+    def _precti_sal(self) -> list | None:
+        """Celý obsah Sálu slávy; None, když je soubor poškozený."""
         if not self.soubor_salu.exists():
             return []
-        return json.loads(self.soubor_salu.read_text("utf-8"))
+        try:
+            zaznamy = json.loads(self.soubor_salu.read_text("utf-8"))
+            if not isinstance(zaznamy, list):
+                raise TypeError("Sál slávy musí být pole")
+        except (OSError, *CHYBY_OBSAHU) as chyba:
+            # jen druh chyby, v textu výjimky můžou být jména hráčů
+            log.error("Sál slávy: soubor nelze načíst (%s)",
+                      type(chyba).__name__)
+            return None
+        return zaznamy
 
     def _zapis_do_salu(self, mistnost):
         hra = mistnost.hra
-        zaznamy = self.sal_slavy()
+        # včetně záznamů nečekaného tvaru, zápis nesmí nic zahodit
+        zaznamy = self._precti_sal()
+        if zaznamy is None:
+            # poškozený soubor se nepřepisuje, přišlo by se o dřívější hry;
+            # příznak zůstane vypnutý, ať je poznat, že hra v Sálu chybí
+            log.error("místnost %s: hra skončila, ale do Sálu slávy se "
+                      "nezapsala", mistnost.kod)
+            return
         zaznamy.append({
             "datum": time.strftime("%Y-%m-%d %H:%M"),
             "poradi": [{"jmeno": hra.hraci[p["hrac"]]["jmeno"],
                         "body": p["body"]} for p in hra.poradi],
         })
-        self.soubor_salu.write_text(json.dumps(zaznamy, ensure_ascii=False,
-                                               indent=1), "utf-8")
+        zapis_atomicky(self.soubor_salu,
+                       json.dumps(zaznamy, ensure_ascii=False, indent=1))
         mistnost.zapsano_do_salu = True
-        soubor = self.slozka_mistnosti / f"{mistnost.kod}.json"
-        soubor.write_text(json.dumps(mistnost.do_slovniku(), ensure_ascii=False),
-                          "utf-8")
+        self._zapis_mistnost(mistnost)
         log.info("místnost %s: hra skončila", mistnost.kod)
 
 
