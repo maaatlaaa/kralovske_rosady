@@ -8,6 +8,8 @@ Stav 2026-11-28: trvalá instance zatím **neběží** (kontejner `kralovske-ros
 | trvalá | `main` | `http://server:8000` (tailnet) | `/srv/projects/kralovske_rosady/data/` |
 | náhled | `staging` | `http://server.tail0a0509.ts.net:8204` (rozcestník) | Docker volume náhledu, oddělené od trvalé |
 
+Kontejner běží pod neprivilegovaným uživatelem s UID a GID 1000 (na serveru vlastník `data/`, `matous`) a v časové zóně `Europe/Prague` (obojí nastavuje `Dockerfile`). Se soubory v `data/` se proto pracuje jako `matous`, bez `sudo`.
+
 Obě běží ze stejného `docker-compose.yml`. Náhled k němu přidává `self_hosting/server/services/preview/projects/kralovske_rosady/override.yml` s jiným jménem kontejneru (`preview-kralovske-rosady`), portem 8204 a vlastním volume.
 
 ## První nasazení trvalé instance
@@ -18,7 +20,8 @@ ssh server
 cd /srv/projects/kralovske_rosady
 sudo -n -u matous -H git pull --ff-only          # main
 grep -n 127.0.0.1:8000 docker-compose.yml         # musí najít řádek
-mkdir -p data                                     # jinak ji Docker založí jako root
+mkdir -p data                                     # jako matous; chybějící složku Docker založí jako root a server nenaběhne
+stat -c '%u:%g' data                              # musí být 1000:1000
 docker compose up -d --build                      # obrázky se připraví při sestavení
 curl -s http://127.0.0.1:8000/health              # {"ok":true}
 sudo tailscale serve --bg --http=8000 http://127.0.0.1:8000
@@ -39,6 +42,16 @@ curl -s http://127.0.0.1:8000/health
 ```
 Rozehrané hry přežijí: stav je v `data/` a po startu se načte. Hráčům se spojení na chvíli přeruší a web se sám připojí znovu.
 
+### Data po starším kontejneru
+Obraz bez KR-025 běžel jako root, takže jím založené soubory a složky patří rootovi. Do složek roota nový kontejner nezapíše: hru nejde založit ani uložit, případně server vůbec nenaběhne. `/health` může přitom vracet `ok`, na data se nedívá [kód `zdravi`]. Pomoct má jednorázové předání souborů uživateli 1000 při zastaveném serveru (odhad: postup v Dockeru zatím nikdo nevyzkoušel):
+```bash
+cd /srv/projects/kralovske_rosady
+docker compose stop
+docker compose run --rm --no-deps --user 0:0 rosady chown -R 1000:1000 /data
+docker compose up -d
+```
+Trvalá instance to potřebuje jen tehdy, když už dřív běžela ze starého obrazu (k 2026-11-28 neběžela). U náhledu viz [Náhled ze staging](#náhled-ze-staging).
+
 ## Vypnutí
 ```bash
 docker compose down                      # data/ zůstane
@@ -48,10 +61,11 @@ sudo tailscale serve --http=8000 off
 ## Náhled ze staging
 - Spouští a zastavuje se v rozcestníku na přehledu (`http://server:7100`). Popis je v `self_hosting/server/services/preview/README.md`.
 - Hry v náhledu jsou jen na zkoušení. Úplný úklid včetně dat: `docker compose -p preview-kralovske_rosady down -v`.
+- Volume náhledu založený obrazem bez KR-025 patří rootovi, takže po obnově náhledu na nový obraz do něj server nezapíše. Pomoct má smazání volume příkazem výše a nové spuštění náhledu (odhad: v Dockeru neověřeno). Mazání dat rozhoduje Matouš. Rozhodnutí 2026-11-29 počítá se smazáním volume před testem M1; jestli se smaže hned po sloučení KR-025, zatím rozhodnuté není.
 
 ## Logy
 - `docker logs kralovske-rosady`.
-- Události aplikace mají tvar `2026-11-29 15:28:56,852 INFO rosady: místnost KOD: založena`. Čas je čas kontejneru (do KR-025 v UTC).
+- Události aplikace mají tvar `2026-11-29 15:28:56,852 INFO rosady: místnost KOD: založena`. Čas je místní (`Europe/Prague`), starší obraz bez KR-025 ho psal v UTC.
 
 | Hláška za `místnost KOD:` | Kdy |
 |---|---|

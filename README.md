@@ -13,11 +13,13 @@ Hra běží jako webová aplikace na domácím serveru a hráči se připojují 
 
 ```bash
 cd /srv/projects/kralovske_rosady
+mkdir -p data
 docker compose up -d --build
 ```
 
 - Kontejner poslouchá jen na `127.0.0.1:8000`. Ven ho pustí `tailscale serve` a hráči otevřou `http://server:8000`. Celý postup včetně aktualizace je v [docs/wiki/nasazeni.md](docs/wiki/nasazeni.md).
 - Zmenšené obrázky pro web se připraví už při sestavení obrazu (`Dockerfile`).
+- Server v kontejneru neběží jako root, ale pod UID a GID 1000, v časové zóně `Europe/Prague`. Složka `data/` mu proto musí patřit: založ ji před prvním spuštěním pod tímto uživatelem (na serveru `matous`).
 - Rozehrané hry a Sál slávy se ukládají do `data/` vedle `docker-compose.yml`, takže restart ani aktualizace hru nepřeruší. Zálohy se nedělají.
 
 ## Logy
@@ -71,7 +73,7 @@ Při prvním spuštění se z obrázků v `zdroje/obrazky/karty_podklady` připr
 - Repozitář je soukromý a **záměrně bez licence**: jde o digitální verzi vydané hry pod jejím názvem a s jejími pravidly. Zveřejnění repa, hry nebo grafiky je samostatné rozhodnutí Matouše.
 - Písma webu Grenze Gotisch a Alegreya mají licenci SIL OFL (`web/fonty/OFL-*.txt`).
 - Ilustrace v `zdroje/obrazky/karty_podklady/`, obrázky v `zdroje/obrazky/karty/` a obrázky s motivem obálky (`main_cz*`, `pozadi_*`) **nemají doloženou licenci**. Smí se používat jen pro soukromé hraní v tailnetu. Web obrázky s motivem obálky nepoužívá, pozadí stránky je jednobarevné [test `tests/test_web.py`, `tests/test_obrazky.py`]; soubory ve `zdroje/` zůstávají. Nová grafika vznikne s doloženou licencí (milník M2).
-- Font `zdroje/fonty/Canterbury.ttf` nemá doloženou licenci. Používá ho jen starý `generovani_karet.py`, web ne. Dnes se ale kopíruje do Docker obrazu, vyřadí ho KR-025 (ze zdrojů se nemaže).
+- Font `zdroje/fonty/Canterbury.ttf` nemá doloženou licenci. Používá ho jen starý `generovani_karet.py`, web ne. Do Docker obrazu se nekopíruje, stejně jako návrhy grafiky, starý generátor a obrázky `pozadi_*` (`.dockerignore`); ve zdrojích zůstávají.
 - Nová grafika (M2) smí vzniknout v ChatGPT, Bing Image Creatoru nebo lokálně modely s licencí Apache 2.0 (`POVOLENE_MODELY` v `generovani_ilustraci.py`, výstupy a log v `ilustrace_navrhy/`). U každého obrázku se zapíše nástroj a datum vzniku (rozhodnutí 2026-11-28). Návrhy jsou v `zdroje/obrazky/navrhy/`.
 
 ## Struktura

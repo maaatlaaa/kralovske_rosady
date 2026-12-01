@@ -5,11 +5,11 @@ Co dělat, když se hra zasekne nebo se někdo nemůže vrátit. Po dokončení 
 ## Zaseknutá hra (hráč chybí a nevrátí se)
 **Po KR-018:** zakladatel klikne *Ukončit hru* a potvrdí. Hra se smaže a do Sálu slávy se nezapíše.
 
-**Do té doby (na serveru):** kontejner zatím běží jako root (do KR-025), takže soubory v `data/` patří rootovi a mění se přes `sudo`.
+**Do té doby (na serveru):** příkazy spouštěj jako `matous`, jemu soubory v `data/` patří (kontejner běží pod UID 1000). Když patří rootovi, založil je starší kontejner, viz [Data po starším kontejneru](nasazeni.md#data-po-starším-kontejneru).
 ```bash
 cd /srv/projects/kralovske_rosady
 docker compose stop                         # server drží stav v paměti, soubor smaž jen při zastaveném
-sudo rm data/mistnosti/<KOD>.json                # KOD = kód hry z lobby, velkými písmeny
+rm data/mistnosti/<KOD>.json                     # KOD = kód hry z lobby, velkými písmeny
 docker compose start
 ```
 Smazání je nevratné. Hráčům zůstane hra v *Moje hry*, po kliknutí dostanou „Do této hry nepatříš nebo už neexistuje.“ a hra ze seznamu zmizí.
@@ -33,16 +33,16 @@ Smazání je nevratné. Hráčům zůstane hra v *Moje hry*, po kliknutí dostan
 Na serveru je nejvýš 50 místností, počítají se i opuštěná lobby a dohrané hry. Místo se uvolní samo: místnost, která se 14 dní nezměnila, se smaže, jakmile někdo zakládá novou hru. Když je potřeba místo hned, smaž nepotřebné místnosti stejným postupem jako u zaseknuté hry (zastavit, smazat soubory, spustit). Smazání dohrané hry Sál slávy nemění.
 
 ## Sál slávy
-- Soubor `data/sal_slavy.json` je pole záznamů `{datum, poradi: [{jmeno, body}]}`. Datum je čas kontejneru: do KR-025 v UTC (o hodinu nebo dvě méně než v Česku), potom v zóně `Europe/Prague`.
+- Soubor `data/sal_slavy.json` je pole záznamů `{datum, poradi: [{jmeno, body}]}`. Datum je místní čas (`Europe/Prague`). Záznamy zapsané starším obrazem bez KR-025 jsou v UTC (o hodinu nebo dvě méně než v Česku) a samy se nepřepočítají.
 - **Sloučení jmen** („Matouš“ a „Matous“ jsou pro hru dva hráči) nebo smazání záznamu: zastavit kontejner, opravit JSON v editoru a ověřit, že je platný. Pak kontejner spustit.
   ```bash
   docker compose stop
-  sudo cp data/sal_slavy.json data/sal_slavy.json.puvodni      # pro jistotu
-  sudo nano data/sal_slavy.json
+  cp data/sal_slavy.json data/sal_slavy.json.puvodni      # pro jistotu
+  nano data/sal_slavy.json
   python3 -m json.tool data/sal_slavy.json > /dev/null && echo OK
   docker compose start
   ```
-  Kopii `.puvodni` po kontrole na webu smaž (`sudo rm`). Data se nezálohují, takže je to jediná pojistka.
+  Kopii `.puvodni` po kontrole na webu smaž (`rm`). Data se nezálohují, takže je to jediná pojistka.
 - Nedohrané a ukončené hry se do Sálu slávy nezapisují.
 
 ### Poškozený Sál slávy

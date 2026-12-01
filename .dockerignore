@@ -4,5 +4,11 @@ puvodni_pygame
 tests
 zdroje/obrazky/karty
 zdroje/obrazky/main_cz*
+# podklady bez doložené licence a starý generátor: do obrazu nepatří, v repu zůstávají
+zdroje/fonty
+zdroje/obrazky/navrhy
+ilustrace_navrhy
+generovani_*.py
+**/pozadi_*
 **/__pycache__
 .pytest_cache
