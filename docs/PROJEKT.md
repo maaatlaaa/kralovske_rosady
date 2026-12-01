@@ -104,6 +104,7 @@ Novější rozhodnutí nahrazuje starší.
 | 2026-11-29 | Podle doporučení (Matouš 2026-11-29): Opravit podle výhrad [otázka: [KR-016] validace zamítla práci: reject: [\"Rozpor s architektonickým rozhodnutím v docs/ARCHITEKTURA.md:89 (2026-11-28): před novými funkcemi M1 se má server.p] | Matouš (chat) |
 | 2026-11-30 | KR-021 sloučen ručně (277 testů prošlo). Limit 400 řádků je u hry orientační (PRAVIDLA §2, platí závazně jen u webových portálů); KR-014 rozdělí server.py, protože to zpřehlední kód | meeting 2026-11-30, Q-20261129-222611-1 |
 | 2026-12-01 | „[KR-025] Volume náhledu (8204) založil kontejner běžící jako root. Po obnově náhledu na nový obraz do něj server nezapí…“ → A: smazat volume náhledu hned po sloučení (docker compose -p preview-kralovske_rosady down -v) a náhled spustit znovu | Matouš (přehled) |
+| 2026-12-01 | „[KR-025] Worker nemá Docker, takže chybí požadované ověření docker build, /health a vlastníka souboru v data/ (UID 1000…“ → C: dát workerovi prostředí s Dockerem a úkol pustit znovu | Matouš (přehled) |
 
 ## Otevřené otázky pro Matouše
 Neblokují práci, vedoucí postupuje podle doporučení.
