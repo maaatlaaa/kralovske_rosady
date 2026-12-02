@@ -216,7 +216,10 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
             await vyhod(sokety, TEXT_UKONCENO)
             return True
         if akce == "odebrat":
-            sokety = mistnost.odebrat(ja, int(zprava["hrac"]))
+            jmeno = zprava.get("jmeno")
+            if jmeno is not None and not isinstance(jmeno, str):
+                raise TypeError("jmeno neni text")
+            sokety = mistnost.odebrat(ja, int(zprava["hrac"]), jmeno)
             # nejdřív uložit, pak zavírat spojení (stejně jako u `opustit`)
             uloziste.uloz(mistnost)
             hlidej_zakladatele(mistnost)

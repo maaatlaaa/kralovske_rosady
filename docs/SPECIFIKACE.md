@@ -227,7 +227,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 | `prevlek` | `karta` (index) nebo `null` | vlastník otočeného Převleku, fáze `volba` |
 | `zradce` | `sloupec` (jiný než vlastní) nebo `null` | vlastník otočeného Zrádce, fáze `volba` |
 | `pokracovat` | `za_vsechny` (bool) | kdokoli za sebe ve fázi `vyhodnoceni`; `za_vsechny` jen zakladatel |
-| `odebrat` | `hrac` (index) | zakladatel, jen lobby, ne sám sebe; zavře všechna spojení odebraného, ostatním nový stav |
+| `odebrat` | `hrac` (index), nepovinně `jmeno` (text) | zakladatel, jen lobby, ne sám sebe; zavře všechna spojení odebraného, ostatním nový stav. Když `jmeno` nesedí na hráče s indexem `hrac` (seznam se mezitím posunul), akce se odmítne a nikdo se neodebere; web jméno posílá vždy |
 | `ukoncit` | – | zakladatel, v jakékoli fázi; místnost i její soubor se smažou, do Sálu slávy se nic nezapíše |
 | `predat` | `hrac` (index) | zakladatel, jiný hráč místnosti, v lobby i ve hře |
 | `prevzit` | – | kdokoli, když zakladatel nemá spojení déle než 10 minut (`ODPOJENI_ZAKLADATELE`) |

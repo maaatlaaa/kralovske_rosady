@@ -362,7 +362,8 @@ function tlacitkoOdebrat(i, jmeno) {
     "aria-label": `Odebrat hráče ${jmeno}`,
     onclick: () => {
       if (confirm(`Odebrat hráče ${jmeno} ze hry?`)) {
-        posli({ akce: "odebrat", hrac: i });
+        // jméno pojistí, že se neodebere jiný hráč, když se seznam mezitím posune
+        posli({ akce: "odebrat", hrac: i, jmeno });
       }
     },
   }, "✕");

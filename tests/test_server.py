@@ -593,7 +593,7 @@ def test_odebrani_zavre_vsechna_spojeni_hrace(slozka):
 
         with pripojeni(c, kod, tokeny[1], tokeny[1]) as (telefon, pocitac):
             stav = proved_akci(c, kod, tokeny[0],
-                               {"akce": "odebrat", "hrac": 1})
+                               {"akce": "odebrat", "hrac": 1, "jmeno": "B"})
             for ws in (telefon, pocitac):
                 assert dalsi_mimo_stav(ws) == ODEBRAN
                 assert spojeni_je_zavrene(ws)
@@ -608,8 +608,11 @@ def test_odebrani_zavre_vsechna_spojeni_hrace(slozka):
      "Sebe neodebereš, na to je tlačítko Opustit."),
     (0, {"akce": "odebrat", "hrac": 5}, "Takový hráč ve hře není."),
     (0, {"akce": "odebrat"}, "Neplatná akce."),
+    (0, {"akce": "odebrat", "hrac": 1, "jmeno": "C"},
+     "Seznam hráčů se mezitím změnil, zkus to znovu."),
+    (0, {"akce": "odebrat", "hrac": 1, "jmeno": 1}, "Neplatná akce."),
 ], ids=["nezakladatel", "nezakladatel_zakladatele", "sebe", "neexistujici",
-        "bez_hrace"])
+        "bez_hrace", "jine_jmeno", "jmeno_neni_text"])
 def test_neplatne_odebrani_se_odmitne(slozka, token, zprava, text):
     c = klient(slozka)
     kod, tokeny = zaloz_hru(c, ["A", "B", "C"])

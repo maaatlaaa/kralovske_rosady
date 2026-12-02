@@ -227,6 +227,20 @@ def test_zakladatel_odebere_hrace_z_lobby():
     assert mistnost.zakladatel == 0
 
 
+def test_odebrani_se_jmenem_overi_ze_index_ukazuje_na_stejneho_hrace():
+    mistnost, tokeny = mistnost_s_hraci("A", "B", "C")
+    # B mezitím odešel, C se posunul na index 1; zakladatel klikl na B
+    mistnost.opustit(1)
+
+    odmitne(mistnost, lambda: mistnost.odebrat(0, 1, "B"),
+            "Seznam hráčů se mezitím změnil, zkus to znovu.")
+    assert jmena(mistnost) == ["A", "C"]
+
+    mistnost.odebrat(0, 1, "C")
+    assert jmena(mistnost) == ["A"]
+    assert mistnost.hrac_podle_tokenu(tokeny[2]) is None
+
+
 def test_odebrani_pred_zakladatelem_posune_jeho_index():
     mistnost, tokeny = mistnost_s_hraci("A", "B", "C")
     mistnost.predat(0, 2, CAS)

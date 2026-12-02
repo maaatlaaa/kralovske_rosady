@@ -136,8 +136,13 @@ class Mistnost:
             raise ChybaHry("Rozehranou hru nelze opustit.")
         return self._odeber(ja)
 
-    def odebrat(self, ja: int, hrac: int) -> set:
-        """Zakladatel odebere jiného hráče z lobby; vrátí jeho spojení."""
+    def odebrat(self, ja: int, hrac: int, jmeno: str | None = None) -> set:
+        """Zakladatel odebere jiného hráče z lobby; vrátí jeho spojení.
+
+        `jmeno` (nepovinné) chrání před odebráním někoho jiného: když se
+        mezi kliknutím a doručením seznam posunul (někdo odešel), index už
+        ukazuje na jiného hráče a akce se odmítne.
+        """
         if not self.je_zakladatel(ja):
             raise ChybaHry("Hráče může odebrat jen zakladatel.")
         if self.hra is not None:
@@ -145,6 +150,8 @@ class Mistnost:
         self._over_index(hrac)
         if hrac == ja:
             raise ChybaHry("Sebe neodebereš, na to je tlačítko Opustit.")
+        if jmeno is not None and self.hraci[hrac]["jmeno"] != jmeno:
+            raise ChybaHry("Seznam hráčů se mezitím změnil, zkus to znovu.")
         return self._odeber(hrac)
 
     def ukoncit(self, ja: int) -> set:
