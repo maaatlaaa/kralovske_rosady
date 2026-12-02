@@ -43,6 +43,7 @@ MAX_BAJTU_ZPRAVY = 4096   # nejdelší zpráva od hráče
 TEXT_NEPLATNE = "Do této hry nepatříš nebo už neexistuje."
 TEXT_ODEBRAN = "Zakladatel tě ze hry odebral."
 TEXT_UKONCENO = "Zakladatel hru ukončil."
+TEXT_JINDE = "Do hry ses vrátil(a) z jiného zařízení, tady už nehraješ."
 
 log = logging.getLogger("rosady")
 
@@ -51,6 +52,11 @@ log = logging.getLogger("rosady")
 
 class Jmeno(BaseModel):
     jmeno: str = Field(min_length=1, max_length=20)
+
+
+class Klic(BaseModel):
+    # klíč z `secrets.token_urlsafe(16)` má 22 znaků, delší nikdy neplatí
+    klic: str = Field(min_length=1, max_length=100)
 
 
 @contextmanager
@@ -191,7 +197,29 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
         await rozesli(mistnost)
         return {"kod": mistnost.kod, "token": token}
 
-    async def proved(mistnost: Mistnost, ja: int, zprava: dict):
+    @aplikace.post("/api/mistnosti/{kod}/navrat")
+    async def navrat(kod: str, telo: Klic):
+        """Uplatní návratový odkaz: hráč dostane nový token (SPECIFIKACE §4.5)."""
+        mistnost = uloziste.mistnosti.get(kod.upper())
+        try:
+            if mistnost is None:
+                raise ChybaHry("Odkaz neplatí. Požádej zakladatele o nový.")
+            hrac, token, stare = mistnost.uplatnit_navrat(telo.klic,
+                                                          time.time())
+        except ChybaHry as chyba:
+            raise HTTPException(404, str(chyba)) from chyba
+        uloziste.uloz(mistnost)
+        log.info("místnost %s: hráč se vrátil návratovým odkazem",
+                 mistnost.kod)
+        # starý token už neplatí: jeho spojení se dozví proč a zavřou se
+        await vyhod(stare, TEXT_JINDE)
+        hlidej_zakladatele(mistnost)
+        await rozesli(mistnost)
+        return {"kod": mistnost.kod, "token": token,
+                "jmeno": mistnost.hraci[hrac]["jmeno"]}
+
+    async def proved(mistnost: Mistnost, ja: int, zprava: dict,
+                     websocket: WebSocket):
         """provede akci hrace; vraci True, pokud hrac mistnost opustil"""
         akce = zprava.get("akce")
         if akce == "opustit":
@@ -225,6 +253,15 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
             hlidej_zakladatele(mistnost)
             log.info("místnost %s: zakladatel odebral hráče", mistnost.kod)
             await vyhod(sokety, TEXT_ODEBRAN)
+            return False
+        if akce == "vydat_navrat":
+            hrac = int(zprava["hrac"])
+            klic = mistnost.vydat_navrat(ja, hrac, time.time())
+            uloziste.uloz(mistnost)
+            log.info("místnost %s: vydán návratový odkaz", mistnost.kod)
+            # klíč dostane jen zakladatel; ostatní uvidí jen záznam ve hře
+            await websocket.send_json({"typ": "navrat", "hrac": hrac,
+                                       "odkaz": f"/#{mistnost.kod}/{klic}"})
             return False
         if akce == "start":
             mistnost.start(ja)
@@ -275,7 +312,7 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
                         break
                     if not isinstance(zprava, dict):
                         raise TypeError("zprava neni JSON objekt")
-                    odesel = await proved(mistnost, ja, zprava)
+                    odesel = await proved(mistnost, ja, zprava, websocket)
                 # OverflowError: int() z nekonecna
                 except (ChybaHry, KeyError, TypeError, ValueError,
                         OverflowError, RecursionError) as chyba:

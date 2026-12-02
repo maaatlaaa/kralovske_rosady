@@ -450,6 +450,7 @@ details > summary { cursor: pointer; font-family: "Grenze Gotisch", Georgia, ser
 .karta-info > .k { width: 110px; flex: none; }
 .karta-info b { display: block; }
 .karta-info small { color: var(--hneda-svetla); }
+.odkaz-pole { width: 100%; box-sizing: border-box; margin: 6px 0 10px; font: inherit; padding: 6px 8px; }
 .detail-karta { width: min(280px, 70vw); margin: 0 auto 12px; }
 
 .banner {

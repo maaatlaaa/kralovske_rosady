@@ -120,6 +120,17 @@
     <div id="detail-obsah"></div>
   </dialog>
 
+  <dialog id="navrat" class="dialog maly">
+    <form method="dialog"><button class="zavrit" aria-label="Zavřít">✕</button></form>
+    <h2>Návratový odkaz</h2>
+    <p id="navrat-text"></p>
+    <input id="navrat-odkaz" class="odkaz-pole" type="text" readonly aria-label="Návratový odkaz">
+    <div class="radek-tlacitek">
+      <button id="navrat-kopirovat" class="tlacitko hlavni">Zkopírovat odkaz</button>
+    </div>
+    <p class="napoveda">Odkaz platí 24 hodin a jen jednou. Pošli ho jen tomu hráči, ať ho nikdo jiný nepoužije.</p>
+  </dialog>
+
   <div id="hlaska" class="hlaska" hidden></div>
 
   <script src="/static/app.js"></script>

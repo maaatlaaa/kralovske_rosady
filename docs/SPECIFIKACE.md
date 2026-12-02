@@ -17,7 +17,7 @@ Hodnoty označené „návrh“ navrhla session. Změna je rozhodnutí Matouše.
 | Role | Kdo | Co smí |
 |---|---|---|
 | **Hráč** | kdo má platný token místnosti | vidět svou ruku a veřejný stav hry [kód] [test `test_pohled_skryva_cizi_karty`]; táhnout, jen když je na tahu [test `test_hrac_mimo_tah_nevylozi`]; rozhodnout jen svůj Převlek nebo Zrádce [test `test_cizi_volbu_nikdo_jiny_nerozhodne`]; potvrdit výsledky kola za sebe [kód]; opustit lobby [kód] [test `test_opusteni_lobby`]; převzít roli zakladatele, když je zakladatel odpojený déle než 10 minut [test `test_prevzeti_po_limitu_odpojeni`, `test_prevzeti_pred_limitem_se_odmitne`] |
-| **Zakladatel** | hráč s indexem v poli `zakladatel` místnosti (§3.1): na začátku ten, kdo místnost založil, pak komu roli předal nebo kdo ji převzal | vše jako hráč a navíc: spustit hru [test `test_lobby_a_start`, `test_start_od_nezakladatele_se_odmitne`]; pokračovat po kole za všechny [test `test_pokracovat_za_vsechny_od_nezakladatele_se_odmitne`]; odebrat hráče v lobby [test `test_odebrani_hrace_v_lobby`, `test_neplatne_odebrani_se_odmitne`]; ukončit hru v jakékoli fázi [test `test_ukonceni_rozehrane_hry`, `test_ukonceni_od_nezakladatele_se_odmitne`]; předat roli jinému hráči [test `test_predani_role_ve_hre`, `test_neplatne_predani_se_odmitne`]; vydat návratový odkaz odpojenému hráči [KR-008] |
+| **Zakladatel** | hráč s indexem v poli `zakladatel` místnosti (§3.1): na začátku ten, kdo místnost založil, pak komu roli předal nebo kdo ji převzal | vše jako hráč a navíc: spustit hru [test `test_lobby_a_start`, `test_start_od_nezakladatele_se_odmitne`]; pokračovat po kole za všechny [test `test_pokracovat_za_vsechny_od_nezakladatele_se_odmitne`]; odebrat hráče v lobby [test `test_odebrani_hrace_v_lobby`, `test_neplatne_odebrani_se_odmitne`]; ukončit hru v jakékoli fázi [test `test_ukonceni_rozehrane_hry`, `test_ukonceni_od_nezakladatele_se_odmitne`]; předat roli jinému hráči [test `test_predani_role_ve_hre`, `test_neplatne_predani_se_odmitne`]; vydat návratový odkaz odpojenému hráči ve hře [test `test_platny_navrat`, `test_neplatne_vydani_navratu_se_odmitne`, `test_pripojenemu_hraci_se_odkaz_nevyda`] |
 | **Správce** | Matouš na serveru | nasazení, úprava a mazání souborů v `data/` podle [wiki](wiki/README.md). V aplikaci žádnou roli nemá. |
 
 - Zakladatel nemůže táhnout za jiné, vidět cizí ruku ani rozhodovat cizí Převlek a Zrádce.
@@ -58,10 +58,10 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
 9. **Neaktivní místnost.** Místnost, která se 14 dní nezměnila, se smaže při dalším startu serveru [kód `Uloziste._nacti`] [test `test_neaktivni_mistnost_se_pri_nacteni_smaze`], nebo dřív, když někdo zakládá novou hru [kód `Uloziste.nova_mistnost`] [test `test_stara_mistnost_uvolni_misto`]. Hráč, který má v tu chvíli smazanou hru otevřenou, se to dozví při další akci: dostane `neplatne` a hru zapomene [test `test_akce_ve_smazane_mistnosti_ji_neobnovi`].
 
 ### Nově v M1
-10. **Návrat z jiného zařízení** [KR-008].
-    - Zakladatel u odpojeného hráče klikne **Vydat návratový odkaz** a pošle ho hráči.
-    - Hráč odkaz otevře na libovolném zařízení a pokračuje se stejnou rukou, pořadím i body.
-    - Starý token přestane platit a všichni v záznamu hry vidí, že zakladatel odkaz vydal.
+10. **Návrat z jiného zařízení** [kód `Mistnost.vydat_navrat`, `Mistnost.uplatnit_navrat`].
+    - Zakladatel ve hře u odpojeného hráče klikne **Vydat návratový odkaz**. Odkaz se mu ukáže v dialogu v poli, které jde označit a zkopírovat, a pošle ho hráči.
+    - Hráč odkaz otevře na libovolném zařízení a pokračuje se stejnou rukou, pořadím i body [test `test_platny_navrat`].
+    - Starý token přestane platit, jeho otevřená spojení dostanou „Do hry ses vrátil(a) z jiného zařízení, tady už nehraješ.“ [test `test_stary_token_po_navratu_neprojde`]. Všichni v záznamu hry vidí „Zakladatel vydal návratový odkaz pro …“.
 11. **Odebrání hráče v lobby** [kód `Mistnost.odebrat`]. Zakladatel u hráče klikne ✕ a potvrdí. Odebranému se zavře spojení s hláškou a prohlížeč hru zapomene. Ostatní vidí nový seznam.
 12. **Ukončení hry** [kód `Mistnost.ukoncit`, `proved`].
     - Zakladatel klikne **Ukončit hru** a potvrdí v dialogu.
@@ -86,7 +86,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 | D1 | Založení a pozvání | funguje, chybí pole s odkazem na `http://` [KR-020] |
 | D2 | Partie do konce a Sál slávy | funguje; místní čas v Sálu slávy zatím hlídá jen test, v sestaveném obrazu neověřen [KR-025] |
 | D3 | Výpadek a restart | funguje |
-| D4 | Návrat z jiného zařízení | chybí [KR-008] |
+| D4 | Návrat z jiného zařízení | akce hotové (KR-008), E2E test chybí [KR-029] |
 | D5 | Zakladatel odebere hráče a ukončí hru | akce hotové (KR-018), E2E test chybí [KR-029] |
 | D6 | Předání a převzetí role zakladatele | akce hotové (KR-019), E2E test chybí [KR-029] |
 
@@ -106,7 +106,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
    - Hráč zavře okno, znovu otevře stránku a v **Moje hry** klikne *Pokračovat*.
    - Správce mezitím restartuje náhled (rozcestník náhledů, *Restart*).
    - **Na konci:** hra pokračuje se stejnou rukou, body, kolem i hráčem na tahu. Nic se neztratilo.
-4. **D4 Návrat z jiného zařízení** (zakladatel a hráč, který přešel z tabletu na PC) [KR-008].
+4. **D4 Návrat z jiného zařízení** (zakladatel a hráč, který přešel z tabletu na PC).
    - Hráč zavře hru na tabletu. Zakladatel u něj (odpojený) klikne **Vydat návratový odkaz** a odkaz mu pošle.
    - Hráč odkaz otevře na PC.
    - **Na konci:** hráč na PC pokračuje se stejnou rukou, pořadím i body. V průběhu hry všichni vidí „Zakladatel vydal návratový odkaz pro …“. Tablet po otevření hlásí, že do hry už nepatří, a hru zapomene. Druhé otevření stejného odkazu nefunguje.
@@ -133,13 +133,13 @@ Data jsou JSON soubory v `DATA_DIR` (výchozí `data/`, v Dockeru `/data`). Žá
 | `zapsano_do_salu` | bool | hra už je v Sálu slávy (chybí = `false`) |
 | `hra` | `null` nebo objekt 3.2 | `null` = lobby |
 | `zakladatel` | celé číslo | index zakladatele v `hraci`, chybí = 0 [test `test_stary_soubor_bez_zakladatele_se_nacte`] |
-| `navraty` | objekt | [KR-008] `{"<index hráče>": {"hash": sha256 klíče hex, "plati_do": Unix s}}`, chybí = `{}`, pro hráče nejvýš jeden platný |
+| `navraty` | objekt | `{"<index hráče>": {"hash": sha256 klíče hex, "plati_do": Unix s}}`, chybí = `{}` [test `test_stary_soubor_bez_navratu_se_nacte`], pro hráče nejvýš jeden; prošlé a použité záznamy se mažou |
 
 Každý zápis jde přes dočasný soubor `.tmp` a přejmenování [kód `zapis_atomicky`] [test `test_preruseny_druhy_zapis_mistnosti_necha_citelny_soubor`].
 
 **Načtení při startu** [kód `Uloziste._nacti`, `Mistnost.ze_slovniku`]:
 - Soubor, který nejde přečíst jako JSON nebo nemá čekaný tvar, server přeskočí, zapíše varování do logu a nechá ho beze změny. Nesmaže ho ani jako neaktivní [test `test_poskozeny_soubor_mistnosti_server_preskoci`, `test_mistnost_necekaneho_tvaru_server_preskoci`, `test_stary_soubor_necekaneho_tvaru_se_nesmaze`].
-- Kontroluje se: `kod` je řetězec, `hraci` pole s textovým `jmeno` a `token`, `zmeneno` číslo, `zakladatel` celé číslo, které je index hráče, `hra` je `null` nebo má všechna pole 3.2 a jde z ní sestavit pohled každého hráče. Jiné hodnoty uvnitř stavu hry se neověřují.
+- Kontroluje se: `kod` je řetězec, `hraci` pole s textovým `jmeno` a `token`, `zmeneno` číslo, `zakladatel` celé číslo, které je index hráče, `navraty` objekt s indexy hráčů a poli `hash` (text) a `plati_do` (číslo), `hra` je `null` nebo má všechna pole 3.2 a jde z ní sestavit pohled každého hráče. Jiné hodnoty uvnitř stavu hry se neověřují.
 - Kód přeskočeného souboru nedostane žádná nová místnost, takže se soubor nepřepíše [test `test_nova_mistnost_neprepise_nenacteny_soubor`].
 
 ### 3.2 Stav hry `hra` [kód `Hra.do_slovniku`]
@@ -189,7 +189,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 | `GET /api/sal-slavy` | – | pole záznamů 3.3; z poškozeného souboru prázdné pole | – |
 | `POST /api/mistnosti` | `{jmeno}` | `{kod, token}` | 400 prázdné jméno, 422 délka, 503 „Na serveru je moc rozehraných her, zkus to později.“ (§6 Limity) |
 | `POST /api/mistnosti/{kod}/pripojit` | `{jmeno}` | `{kod, token}`, všem se rozešle stav | 404 kód neexistuje, 409 hra začala / plno / jméno je obsazené, 400, 422 |
-| `POST /api/mistnosti/{kod}/navrat` | `{klic}` | [KR-008] `{kod, token, jmeno}` | 404 „Odkaz neplatí. Požádej zakladatele o nový.“ |
+| `POST /api/mistnosti/{kod}/navrat` | `{klic}` | `{kod, token, jmeno}`, všem se rozešle stav | 404 „Odkaz neplatí. Požádej zakladatele o nový.“ (neplatný, prošlý, použitý klíč i neznámý kód) [test `test_neplatny_klic_neprojde`, `test_prosly_klic_neprojde`, `test_pouzity_klic_neprojde_podruhe`], 422 klíč delší než 100 znaků |
 | `GET /health` | – | `{"ok": true}` (Docker `HEALTHCHECK`) | – |
 | `GET /` | – | `web/index.html` | – |
 | `GET /static/…` | – | soubory z `web/` | – |
@@ -214,8 +214,8 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 |---|---|---|
 | `stav` | `stav`: pohled 4.4 pro adresáta | po připojení, odpojení a každé úspěšné akci, všem připojeným |
 | `chyba` | `zprava`: text pro hráče | jen odesílateli neplatné akce; spojení zůstává [test `test_neplatna_zprava_neshodi_spojeni`] |
-| `neplatne` | `zprava` | token neplatí nebo je místnost smazaná; odebranému hráči „Zakladatel tě ze hry odebral.“; všem připojeným po ukončení hry „Zakladatel hru ukončil.“; [KR-008] starý token po návratu. Spojení se pak zavře. |
-| `navrat` | [KR-008] `hrac`, `odkaz` | jen zakladateli po vydání odkazu |
+| `neplatne` | `zprava` | token neplatí nebo je místnost smazaná; odebranému hráči „Zakladatel tě ze hry odebral.“; všem připojeným po ukončení hry „Zakladatel hru ukončil.“; spojením se starým tokenem po návratu z jiného zařízení „Do hry ses vrátil(a) z jiného zařízení, tady už nehraješ.“. Spojení se pak zavře. |
+| `navrat` | `hrac` (index), `odkaz` (cesta `/#KOD/<klic>`, adresu serveru doplní web) | jen spojení zakladatele, které akci poslalo, před novým stavem [test `test_odkaz_dostane_jen_zakladatel`] |
 
 **Zprávy klienta:** JSON objekt s polem `akce`. Jiný tvar, nevalidní JSON nebo zpráva delší než 4096 bajtů (§6 Limity) vrátí `chyba` „Neplatná akce.“.
 
@@ -231,7 +231,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 | `ukoncit` | – | zakladatel, v jakékoli fázi; místnost i její soubor se smažou, do Sálu slávy se nic nezapíše |
 | `predat` | `hrac` (index) | zakladatel, jiný hráč místnosti, v lobby i ve hře |
 | `prevzit` | – | kdokoli, když zakladatel nemá spojení déle než 10 minut (`ODPOJENI_ZAKLADATELE`) |
-| `vydat_navrat` | `hrac` (index) | [KR-008] zakladatel, pro jiného hráče, který právě není připojený, jen rozehraná hra |
+| `vydat_navrat` | `hrac` (index) | zakladatel, pro jiného hráče, který právě není připojený, jen rozehraná hra; nové vydání zruší předchozí odkaz [test `test_nove_vydani_zrusi_predchozi_odkaz`] |
 
 ### 4.4 Pohled hráče (`stav`) [kód `Mistnost.pohled`, `Hra.pohled`]
 - Místnost: `{kod, ja, zakladatel (bool: jsem zakladatel), zakladatel_index, lze_prevzit (bool: smím převzít roli), hraci: [{jmeno, pripojen}], min_hracu, max_hracu, hra}`.
@@ -242,10 +242,12 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   - `vysledky_kola` (jen ve fázi `vyhodnoceni` a `konec`), `potvrdili`, `poradi`, `zaznamy` (posledních 50).
 - **Co hráč nevidí:** zakrytou cizí kartu (`karta: null`), cizí kartu pod Převlekem do konce kola, cizí ruku a balíčky, tokeny.
 
-### 4.5 Návratový odkaz [KR-008]
-- Tvar `http://<adresa>/#KOD/<klic>`. Klíč je ve fragmentu, takže se neposílá na server ani do logů.
-- Klíč: `secrets.token_urlsafe(16)`. Na serveru se ukládá jen jeho SHA-256. Platí 24 hodin a jen jednou (rozhodnutí 2026-11-29). Nové vydání pro stejného hráče zruší předchozí.
-- Web po otevření zavolá `POST /api/mistnosti/{kod}/navrat`, uloží nový token a přejde na `/#KOD`.
+### 4.5 Návratový odkaz [kód `Mistnost.vydat_navrat`, `Mistnost.uplatnit_navrat`, `navrat`]
+- Tvar `http://<adresa>/#KOD/<klic>`. Klíč je ve fragmentu, takže se neposílá na server ani do logů. Server posílá jen cestu `/#KOD/<klic>`, web před ni dá adresu, na které ho zakladatel má otevřený.
+- Klíč: `secrets.token_urlsafe(16)`. Na serveru se ukládá jen jeho SHA-256 [test `test_klic_neni_v_logu_ani_v_souboru`]. Platí 24 hodin (`PLATNOST_NAVRATU` v `rosady/mistnosti.py`) a jen jednou (rozhodnutí 2026-11-29), i po restartu serveru [test `test_odkaz_plati_i_po_restartu`]. Nové vydání pro stejného hráče zruší předchozí.
+- Uplatnění dá hráči nový token, starý přestane platit a jeho spojení dostanou `neplatne`. Ruka, pořadí ani body se nemění.
+- Web po otevření zavolá `POST /api/mistnosti/{kod}/navrat`, klíč hned smaže z adresy (`/#KOD`), uloží nový token a připojí se. Neplatný odkaz ukáže hlášku na úvodu.
+- Ztracený zakladatel: roli převezme jiný hráč (scénář 13) a vydá původnímu odkaz [test `test_po_predani_vyda_odkaz_novy_zakladatel`].
 
 ## 5. Pravidla a výpočty
 - **Pravidla hry** jsou kompletní a otestovaná. Zdroj pravdy jsou [README.md, oddíl Pravidla](../README.md#pravidla), `rosady/engine.py` a testy `tests/test_engine.py` a `tests/test_nejednoznacna_pravidla.py`. Tady se nepřepisují. Mapa pravidel na kód a testy je v [archiv/STAV-2026-11-26.md](archiv/STAV-2026-11-26.md) §3.
@@ -258,9 +260,10 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   - 2–6 hráčů, 6 kol, 3 karty v ruce, bonus specialisty 12,
   - kód místnosti má 4 znaky, místnost se smaže po 14 dnech nečinnosti,
   - roli zakladatele jde převzít po 10 minutách bez jeho spojení (`ODPOJENI_ZAKLADATELE = 600` s),
+  - návratový odkaz platí 24 hodin (`PLATNOST_NAVRATU`),
   - nejvýš 50 místností najednou, zpráva WebSocketu nejvýš 4096 bajtů,
   - jméno má 1–20 znaků.
-- **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Odmítnutí tahu mimo pořadí, cizí volby, `start`, `za_vsechny`, `predat`, `odebrat` a `ukoncit` od nezakladatele a `prevzit` před limitem hlídá `tests/test_server.py` [test].
+- **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Odmítnutí tahu mimo pořadí, cizí volby, `start`, `za_vsechny`, `predat`, `odebrat`, `ukoncit` a `vydat_navrat` od nezakladatele a `prevzit` před limitem hlídá `tests/test_server.py` [test].
 - **Escapování** (BEZPECNOST §1): jména hráčů a záznamy se ve webu vkládají jen jako text (`h()`, `textContent`). `innerHTML` se smí použít jen pro konstanty z kódu (dnes `KORUNA`) [test `tests/test_web.py`]. Seznam povolených použití v testu smí jen klesat. Server jména neescapuje a posílá je jako text [test `test_jmeno_s_html_projde_do_stavu_jako_text`]. Odchylka od zadání KR-017 (rozhodl vedoucí 2026-11-29): ukázková jména `<script>alert(1)</script>` (25 znaků) a `"><img src=x onerror=1>` (23 znaků) do stavu projít nemůžou, protože jméno má nejvýš 20 znaků (§4.2). Průchod beze změny se proto testuje na zkrácených variantách `<script>a()</script>` a `"><img onerror=1>` (lobby, hra, záznamy, soubor místnosti) a u obou původních jmen se testuje odmítnutí s 422 [test `test_prilis_dlouhe_jmeno_s_html_se_odmitne`].
 
 ## 6. Nefunkční požadavky
@@ -282,8 +285,8 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   - před kontrolou limitu se smažou místnosti, které se 14 dní nezměnily (stejné pravidlo jako při startu, scénář 9). Jinak by dohrané hry, které se samy nemažou, limit po čase zaplnily [test `test_stara_mistnost_uvolni_misto`],
   - limit podle IP adresy není.
 - **Logy** (BEZPECNOST §10, NALEZY N-012):
-  - log neobsahuje tokeny, návratové klíče, IP adresy ani jména hráčů [test `test_vystup_serveru_neobsahuje_token_ip_ani_jmeno`, `test_log_pri_hre_neobsahuje_token_ani_jmeno`],
-  - aplikace (logger `rosady`) píše s časem a úrovní jen události místnosti (založení, start, konec hry, smazání a chybu načtení, vždy s kódem místnosti) a chyby Sálu slávy (§3.3). U chyby načtení je navíc jen druh výjimky, ne její text [test `tests/test_logy.py`],
+  - log neobsahuje tokeny, návratové klíče, IP adresy ani jména hráčů [test `test_vystup_serveru_neobsahuje_token_ip_ani_jmeno`, `test_log_pri_hre_neobsahuje_token_ani_jmeno`, `test_klic_neni_v_logu_ani_v_souboru`],
+  - aplikace (logger `rosady`) píše s časem a úrovní jen události místnosti (založení, start, konec hry, smazání, chybu načtení, vydání a uplatnění návratového odkazu, vždy s kódem místnosti) a chyby Sálu slávy (§3.3). U chyby načtení je navíc jen druh výjimky, ne její text [test `tests/test_logy.py`],
   - přístupový log uvicornu je vypnutý (`--no-access-log` v `Dockerfile`) [test `test_dockerfile_vypina_pristupovy_log`],
   - řádky `IP - "WebSocket /ws/KOD?token=…"` píše uvicorn do logu `uvicorn.error`, takže je `--no-access-log` nevypne [spuštěno 2026-11-29: uvicorn 0.55.0]. Zahazuje je filtr v `rosady/logy.py`,
   - provozní hlášky uvicornu (start, `connection open`, chyby) zůstávají,

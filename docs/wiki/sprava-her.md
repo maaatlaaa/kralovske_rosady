@@ -17,13 +17,13 @@ Smazání je nevratné. Hráčům zůstane hra v *Moje hry*, po kliknutí dostan
 ## Hráč se nemůže vrátit
 - **Stejné zařízení a prohlížeč:** stačí otevřít stránku a v *Moje hry* kliknout *Pokračovat*. Web se po výpadku Wi-Fi připojuje sám.
 - **Jiné zařízení nebo smazaná data prohlížeče:**
-  - **Po KR-008:** zakladatel u hráče klikne *Vydat návratový odkaz* a pošle ho. Odkaz platí 24 hodin a jen jednou. Starý klíč hráče přestane platit.
-  - **Do té doby:** návrat nejde. Hru je potřeba ukončit (viz výše).
-- Tlačítko ✕ v *Moje hry* smaže klíč bez potvrzení. Po KR-008 ho vrátí návratový odkaz.
+  - Zakladatel ve hře u odpojeného hráče klikne *Vydat návratový odkaz* a pošle ho (odkaz je v dialogu v poli ke zkopírování). Odkaz platí 24 hodin a jen jednou, nové vydání zruší předchozí. Starý klíč hráče přestane platit.
+  - Připojenému hráči ani v lobby se odkaz nevydá. V lobby zakladatel hráče odebere (✕) a hráč se připojí znovu kódem hry.
+- Tlačítko ✕ v *Moje hry* smaže klíč bez potvrzení. Vrátí ho návratový odkaz.
 
 ## Zakladatel chybí nebo ztratil zařízení
 - Když zakladatel nemá spojení déle než 10 minut, kterýkoli připojený hráč klikne *Převzít roli zakladatele*. Po restartu serveru se 10 minut počítá od startu.
-- Nový zakladatel pak může původnímu vydat návratový odkaz (po KR-008).
+- Nový zakladatel pak může původnímu vydat návratový odkaz.
 - Zakladatel, který odchází, může roli předat sám (*Předat roli* u hráče).
 
 ## „Na serveru je moc rozehraných her, zkus to později.“

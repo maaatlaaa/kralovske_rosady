@@ -165,12 +165,45 @@ function ukaz(obrazovka) {
 
 // -------------------------------------------------------------- smerovani
 
+// adresa je `#KOD`, návratový odkaz `#KOD/<klic>` (SPECIFIKACE §4.5)
 function kodZAdresy() {
-  return location.hash.replace("#", "").trim().toUpperCase();
+  return location.hash.replace("#", "").split("/")[0].trim().toUpperCase();
+}
+
+function klicZAdresy() {
+  const casti = location.hash.replace("#", "").split("/");
+  return casti.length > 1 ? casti.slice(1).join("/").trim() : "";
+}
+
+let uplatnujiNavrat = false;
+
+/** vymeni klic z navratoveho odkazu za novy token a pripoji se do hry */
+async function uplatniNavrat(kod, klic) {
+  if (uplatnujiNavrat) return;
+  uplatnujiNavrat = true;
+  // klic se z adresy hned smaze, at nezustane v historii prohlizece
+  history.replaceState(null, "", `#${kod}`);
+  try {
+    const odpoved = await api(`/api/mistnosti/${kod}/navrat`, { klic });
+    ulozHru(odpoved.kod, odpoved.token, odpoved.jmeno);
+    if (kodHry === odpoved.kod) odpojSoket();
+    smeruj();
+  } catch (chyba) {
+    odpojSoket();
+    ukazDomu(kod);
+    chybaDomu(chyba.message);
+  } finally {
+    uplatnujiNavrat = false;
+  }
 }
 
 function smeruj() {
   const kod = kodZAdresy();
+  const klic = klicZAdresy();
+  if (kod && klic) {
+    uplatniNavrat(kod, klic);
+    return;
+  }
   const hra = kod && mojeHry()[kod];
   if (hra) {
     if (kodHry !== kod) pripojSoket(kod, hra.token);
@@ -268,8 +301,14 @@ function pripojSoket(kod, token) {
       vykresli();
     } else if (zprava.typ === "chyba") {
       hlaska(zprava.zprava);
+    } else if (zprava.typ === "navrat") {
+      ukazNavrat(zprava);
     } else if (zprava.typ === "neplatne") {
+      // po návratu na stejném zařízení už je uložený nový token: ten nemazat
+      const ulozena = mojeHry()[kod];
+      if (ulozena && ulozena.token !== token) return;
       zapomenHru(kod);
+      if (soket !== novy) return;
       odpojSoket();
       ukazDomu();
       chybaDomu(zprava.zprava);
@@ -368,6 +407,42 @@ function tlacitkoOdebrat(i, jmeno) {
     },
   }, "✕");
 }
+
+// zakladatel ve hře vidí u odpojených hráčů tlačítko pro návratový odkaz
+function tlacitkoNavrat(i, jmeno) {
+  if (!mistnost.zakladatel || i === mistnost.ja) return null;
+  if (!mistnost.hraci[i] || mistnost.hraci[i].pripojen) return null;
+  return h("button", {
+    class: "tlacitko male",
+    title: `Vydat návratový odkaz pro hráče ${jmeno}`,
+    onclick: () => {
+      if (confirm(`Vydat návratový odkaz pro hráče ${jmeno}? Jeho dosavadní zařízení pak přestane platit.`)) {
+        posli({ akce: "vydat_navrat", hrac: i });
+      }
+    },
+  }, "Vydat návratový odkaz");
+}
+
+function ukazNavrat(zprava) {
+  const jmeno = mistnost && mistnost.hraci[zprava.hrac] ? mistnost.hraci[zprava.hrac].jmeno : "hráče";
+  $("#navrat-text").textContent = `Pošli tenhle odkaz hráči ${jmeno}. Otevře ho na libovolném zařízení a bude hrát dál.`;
+  $("#navrat-odkaz").value = `${location.origin}${zprava.odkaz}`;
+  $("#navrat").showModal();
+  $("#navrat-odkaz").select();
+}
+
+$("#navrat-odkaz").addEventListener("click", (e) => e.target.select());
+$("#navrat-kopirovat").addEventListener("click", async () => {
+  const pole = $("#navrat-odkaz");
+  try {
+    await navigator.clipboard.writeText(pole.value);
+    hlaska("Odkaz zkopírován – pošli ho hráči.");
+  } catch {
+    // bez schránky (http://) zůstane odkaz označený v poli ke zkopírování
+    pole.select();
+    hlaska("Odkaz je označený v poli, zkopíruj ho ručně.");
+  }
+});
 
 for (const id of ["#prevzit-lobby", "#prevzit-hra"]) {
   $(id).addEventListener("click", () => posli({ akce: "prevzit" }));
@@ -674,6 +749,7 @@ function vykresliHrace(hra) {
         h("div", { class: "cilove-mini" },
           hrac.cilove_karty.map((k) => h("span", { title: k.kategorie }, `${k.kategorie} ${k.hodnota}`)))),
       tlacitkoPredat(i, hrac.jmeno),
+      tlacitkoNavrat(i, hrac.jmeno),
       h("span", { class: "skore", title: "body za cílové karty" }, hrac.skore),
       h("span", {
         class: "pripojeni" + (pripojeni[i] && pripojeni[i].pripojen ? " ano" : ""),

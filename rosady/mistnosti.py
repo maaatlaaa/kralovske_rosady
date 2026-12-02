@@ -5,6 +5,7 @@ Vrstva service (docs/ARCHITEKTURA.md): nezná web ani soubory a aktuální čas
 dostává zvenku, takže jde testovat bez serveru. Texty výjimek jsou pro hráče.
 """
 
+import hashlib
 import secrets
 import unicodedata
 
@@ -17,6 +18,8 @@ MAX_STARI_MISTNOSTI = 14 * 24 * 3600
 NEVIDITELNE_KATEGORIE = ("Cc", "Cf")
 # jak dlouho (s) musí být zakladatel bez spojení, než roli může převzít jiný
 ODPOJENI_ZAKLADATELE = 600
+# jak dlouho (s) platí návratový odkaz (SPECIFIKACE §4.5, rozhodnutí 2026-11-29)
+PLATNOST_NAVRATU = 24 * 3600
 
 
 class NeplatneJmeno(ChybaHry):
@@ -36,6 +39,12 @@ def ocisti_jmeno(jmeno: str) -> str:
     return jmeno
 
 
+def hash_klice(klic: str) -> str:
+    """SHA-256 návratového klíče v hex; samotný klíč se nikam neukládá."""
+    # surrogatepass: ani nesmyslný text od klienta nesmí shodit server
+    return hashlib.sha256(klic.encode("utf-8", "surrogatepass")).hexdigest()
+
+
 class Mistnost:
     """mistnost s hraci; pred startem je hra None (lobby)"""
 
@@ -47,6 +56,8 @@ class Mistnost:
         self.zmeneno = zmeneno
         # index zakladatele v `hraci` (SPECIFIKACE §3.1)
         self.zakladatel = 0
+        # návratové odkazy: {"<index hráče>": {"hash", "plati_do"}} (§3.1)
+        self.navraty = {}
         # od kdy zakladatel nemá žádné spojení; drží se jen v paměti, nastavuje
         # ho `hlidej_zakladatele` (None = připojený nebo ještě nesledovaný)
         self.zakladatel_bez_spojeni_od = None
@@ -220,6 +231,55 @@ class Mistnost:
         self._zmen_zakladatele(ja, ted)
         self._zaznam(f"{self.hraci[ja]['jmeno']} převzal(a) roli zakladatele.")
 
+    def vydat_navrat(self, ja: int, hrac: int, ted: float) -> str:
+        """Zakladatel vydá odpojenému hráči návratový klíč a vrátí ho.
+
+        Uloží se jen hash klíče s platností; předchozí odkaz hráče přestane
+        platit. Klíč server pošle jen zakladateli (SPECIFIKACE §4.5).
+        """
+        if not self.je_zakladatel(ja):
+            raise ChybaHry("Návratový odkaz může vydat jen zakladatel.")
+        if self.hra is None:
+            raise ChybaHry("Návratový odkaz jde vydat až v rozehrané hře.")
+        self._over_index(hrac)
+        if hrac == ja:
+            raise ChybaHry("Sám sobě odkaz nevydáš.")
+        if self.spojeni.get(self.hraci[hrac]["token"]):
+            raise ChybaHry(f"{self.hraci[hrac]['jmeno']} je připojený(á), "
+                           "odkaz nepotřebuje.")
+        self._smaz_prosle_navraty(ted)
+        klic = secrets.token_urlsafe(16)
+        self.navraty[str(hrac)] = {"hash": hash_klice(klic),
+                                   "plati_do": ted + PLATNOST_NAVRATU}
+        self._zaznam("Zakladatel vydal návratový odkaz pro "
+                     f"{self.hraci[hrac]['jmeno']}.")
+        return klic
+
+    def uplatnit_navrat(self, klic: str, ted: float) -> tuple[int, str, set]:
+        """Vymění platný návratový klíč za nový token hráče.
+
+        Vrátí index hráče, nový token a spojení se starým tokenem, aby je
+        server mohl zavřít. Neplatný, prošlý nebo použitý klíč vyhodí
+        `ChybaHry`; klíč jde použít jen jednou.
+        """
+        self._smaz_prosle_navraty(ted)
+        zadany = hash_klice(klic).encode("ascii")
+        hrac = None
+        for index, navrat in self.navraty.items():
+            if secrets.compare_digest(navrat["hash"].encode("ascii"), zadany):
+                hrac = int(index)
+        if hrac is None or not 0 <= hrac < len(self.hraci):
+            raise ChybaHry("Odkaz neplatí. Požádej zakladatele o nový.")
+        del self.navraty[str(hrac)]
+        stary = self.hraci[hrac]["token"]
+        token = secrets.token_urlsafe(16)
+        self.hraci[hrac]["token"] = token
+        return hrac, token, self.spojeni.pop(stary, set())
+
+    def _smaz_prosle_navraty(self, ted: float) -> None:
+        self.navraty = {index: navrat for index, navrat in self.navraty.items()
+                        if navrat["plati_do"] > ted}
+
     def _zmen_zakladatele(self, hrac: int, ted: float) -> None:
         self.zakladatel = hrac
         self.zakladatel_bez_spojeni_od = None
@@ -255,6 +315,7 @@ class Mistnost:
         return {"kod": self.kod, "hraci": self.hraci, "zmeneno": self.zmeneno,
                 "zapsano_do_salu": self.zapsano_do_salu,
                 "zakladatel": self.zakladatel,
+                "navraty": self.navraty,
                 "hra": self.hra.do_slovniku() if self.hra else None}
 
     @classmethod
@@ -264,6 +325,7 @@ class Mistnost:
         mistnost.hraci = data["hraci"]
         mistnost.zapsano_do_salu = data.get("zapsano_do_salu", False)
         mistnost.zakladatel = data.get("zakladatel", 0)
+        mistnost.navraty = data.get("navraty", {})
         if data["hra"] is not None:
             mistnost.hra = Hra.ze_slovniku(data["hra"])
         mistnost._over_tvar()
@@ -282,6 +344,15 @@ class Mistnost:
         if (type(self.zakladatel) is not int
                 or not 0 <= self.zakladatel < max(1, len(self.hraci))):
             raise TypeError("zakladatel musí být index hráče")
+        if not isinstance(self.navraty, dict):
+            raise TypeError("návraty musí být objekt")
+        for index, navrat in self.navraty.items():
+            if not (index.isascii() and index.isdigit()
+                    and int(index) < len(self.hraci)
+                    and isinstance(navrat["hash"], str)
+                    and navrat["hash"].isascii()
+                    and type(navrat["plati_do"]) in (int, float)):
+                raise TypeError("návrat musí mít index hráče, hash a platnost")
         # pohled čte většinu stavu hry, takže chybějící údaj se ukáže už tady
         for ja in range(len(self.hraci)):
             self.pohled(ja)
