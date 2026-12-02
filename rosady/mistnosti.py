@@ -134,13 +134,46 @@ class Mistnost:
         """Odebere hráče z lobby a vrátí jeho spojení, aby šla zavřít."""
         if self.hra is not None:
             raise ChybaHry("Rozehranou hru nelze opustit.")
-        token = self.hraci[ja]["token"]
-        del self.hraci[ja]
+        return self._odeber(ja)
+
+    def odebrat(self, ja: int, hrac: int) -> set:
+        """Zakladatel odebere jiného hráče z lobby; vrátí jeho spojení."""
+        if not self.je_zakladatel(ja):
+            raise ChybaHry("Hráče může odebrat jen zakladatel.")
+        if self.hra is not None:
+            raise ChybaHry("Z rozehrané hry nejde nikoho odebrat.")
+        self._over_index(hrac)
+        if hrac == ja:
+            raise ChybaHry("Sebe neodebereš, na to je tlačítko Opustit.")
+        return self._odeber(hrac)
+
+    def ukoncit(self, ja: int) -> set:
+        """Zakladatel ukončí hru v jakékoli fázi; vrátí všechna spojení.
+
+        Místnost samotnou smaže server, tady se jen ověří oprávnění.
+        """
+        if not self.je_zakladatel(ja):
+            raise ChybaHry("Hru může ukončit jen zakladatel.")
+        sokety = set()
+        for spojeni_hrace in self.spojeni.values():
+            sokety |= spojeni_hrace
+        self.spojeni = {}
+        return sokety
+
+    def _over_index(self, hrac) -> None:
+        if (isinstance(hrac, bool) or not isinstance(hrac, int)
+                or not 0 <= hrac < len(self.hraci)):
+            raise ChybaHry("Takový hráč ve hře není.")
+
+    def _odeber(self, index: int) -> set:
+        """Odebere hráče z lobby a vrátí jeho spojení, aby šla zavřít."""
+        token = self.hraci[index]["token"]
+        del self.hraci[index]
         # indexy za odcházejícím se posunou o jedno dopředu; odejde-li sám
         # zakladatel, na jeho index se posune další hráč v pořadí
-        if ja < self.zakladatel:
+        if index < self.zakladatel:
             self.zakladatel -= 1
-        elif ja == self.zakladatel:
+        elif index == self.zakladatel:
             self.zakladatel_bez_spojeni_od = None
             if self.zakladatel >= len(self.hraci):
                 self.zakladatel = 0
@@ -163,9 +196,7 @@ class Mistnost:
         """Zakladatel předá roli jinému hráči místnosti (v lobby i ve hře)."""
         if not self.je_zakladatel(ja):
             raise ChybaHry("Roli může předat jen zakladatel.")
-        if (isinstance(hrac, bool) or not isinstance(hrac, int)
-                or not 0 <= hrac < len(self.hraci)):
-            raise ChybaHry("Takový hráč ve hře není.")
+        self._over_index(hrac)
         if hrac == ja:
             raise ChybaHry("Zakladatel už jsi ty.")
         self._zmen_zakladatele(hrac, ted)

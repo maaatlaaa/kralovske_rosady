@@ -322,9 +322,11 @@ function vykresliLobby() {
         h("span", { class: "roztahni" }, hrac.jmeno,
           i === mistnost.ja ? " (ty)" : "", i === mistnost.zakladatel_index ? " 👑" : ""),
         tlacitkoPredat(i, hrac.jmeno),
+        tlacitkoOdebrat(i, hrac.jmeno),
         h("span", { class: "pripojeni" + (hrac.pripojen ? " ano" : ""),
                     title: hrac.pripojen ? "připojen(a)" : "nepřipojen(a)" }))));
   $("#prevzit-lobby").hidden = !mistnost.lze_prevzit;
+  $("#ukoncit-lobby").hidden = !mistnost.zakladatel;
   const pocet = mistnost.hraci.length;
   const lzeSpustit = pocet >= mistnost.min_hracu;
   $("#spustit").hidden = !mistnost.zakladatel;
@@ -351,8 +353,31 @@ function tlacitkoPredat(i, jmeno) {
   }, "Předat roli");
 }
 
+// zakladatel může v lobby odebrat ostatní hráče (ne sebe, na to je Opustit)
+function tlacitkoOdebrat(i, jmeno) {
+  if (!mistnost.zakladatel || i === mistnost.ja) return null;
+  return h("button", {
+    class: "tlacitko male odebrat",
+    title: `Odebrat hráče ${jmeno}`,
+    "aria-label": `Odebrat hráče ${jmeno}`,
+    onclick: () => {
+      if (confirm(`Odebrat hráče ${jmeno} ze hry?`)) {
+        posli({ akce: "odebrat", hrac: i });
+      }
+    },
+  }, "✕");
+}
+
 for (const id of ["#prevzit-lobby", "#prevzit-hra"]) {
   $(id).addEventListener("click", () => posli({ akce: "prevzit" }));
+}
+// po ukončení přijde všem `neplatne` a web se vrátí na úvod
+for (const id of ["#ukoncit-lobby", "#ukoncit-hra"]) {
+  $(id).addEventListener("click", () => {
+    if (confirm("Opravdu ukončit hru pro všechny? Hra se smaže a do Sálu slávy se nezapíše.")) {
+      posli({ akce: "ukoncit" });
+    }
+  });
 }
 $("#opustit").addEventListener("click", () => {
   const kod = kodHry;
@@ -654,6 +679,7 @@ function vykresliHrace(hra) {
         title: pripojeni[i] && pripojeni[i].pripojen ? "připojen(a)" : "nepřipojen(a)",
       }))));
   $("#prevzit-hra").hidden = !mistnost.lze_prevzit;
+  $("#ukoncit-hra").hidden = !mistnost.zakladatel;
 }
 
 // ----------------------------------------------------------- dialogy

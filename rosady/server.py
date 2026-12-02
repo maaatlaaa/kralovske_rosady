@@ -41,6 +41,8 @@ WEB_DIR = KOREN / "web"
 MAX_BAJTU_ZPRAVY = 4096   # nejdelší zpráva od hráče
 
 TEXT_NEPLATNE = "Do této hry nepatříš nebo už neexistuje."
+TEXT_ODEBRAN = "Zakladatel tě ze hry odebral."
+TEXT_UKONCENO = "Zakladatel hru ukončil."
 
 log = logging.getLogger("rosady")
 
@@ -122,6 +124,16 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
                 except Exception:  # pylint: disable=broad-except
                     sokety.discard(soket)
 
+    async def vyhod(sokety, text):
+        """Pošle spojením `neplatne` s hláškou pro hráče a zavře je."""
+        for soket in list(sokety):
+            try:
+                await soket.send_json({"typ": "neplatne", "zprava": text})
+                await soket.close()
+            except Exception:  # pylint: disable=broad-except
+                # spojení se mezitím zavřelo samo, hráč už nic nečte
+                pass
+
     def hlidej_zakladatele(mistnost):
         """Po změně spojení nebo role zapamatuje odpojení zakladatele.
 
@@ -194,6 +206,23 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
             for soket in sokety:
                 await soket.close()
             return True
+        if akce == "ukoncit":
+            sokety = mistnost.ukoncit(ja)
+            # nic se neukládá, takže se nic nezapíše ani do Sálu slávy
+            uloziste.smaz(mistnost, "ukončena zakladatelem")
+            casovac = casovace.pop(mistnost.kod, None)
+            if casovac is not None:
+                casovac.cancel()
+            await vyhod(sokety, TEXT_UKONCENO)
+            return True
+        if akce == "odebrat":
+            sokety = mistnost.odebrat(ja, int(zprava["hrac"]))
+            # nejdřív uložit, pak zavírat spojení (stejně jako u `opustit`)
+            uloziste.uloz(mistnost)
+            hlidej_zakladatele(mistnost)
+            log.info("místnost %s: zakladatel odebral hráče", mistnost.kod)
+            await vyhod(sokety, TEXT_ODEBRAN)
+            return False
         if akce == "start":
             mistnost.start(ja)
         elif akce == "pokracovat":

@@ -211,6 +211,79 @@ def test_odchod_posledniho_zakladatele_preda_roli_prvnimu():
     assert jmena(mistnost)[mistnost.zakladatel] == "A"
 
 
+# --------------------------------------- odebrání hráče a ukončení (KR-018)
+
+def test_zakladatel_odebere_hrace_z_lobby():
+    mistnost, tokeny = mistnost_s_hraci("A", "B", "C")
+    spojeni_b, spojeni_c = object(), object()
+    mistnost.spojeni = {tokeny[1]: {spojeni_b}, tokeny[2]: {spojeni_c}}
+
+    zavrit = mistnost.odebrat(0, 1)
+
+    assert zavrit == {spojeni_b}
+    assert jmena(mistnost) == ["A", "C"]
+    assert mistnost.spojeni == {tokeny[2]: {spojeni_c}}
+    assert mistnost.hrac_podle_tokenu(tokeny[1]) is None
+    assert mistnost.zakladatel == 0
+
+
+def test_odebrani_pred_zakladatelem_posune_jeho_index():
+    mistnost, tokeny = mistnost_s_hraci("A", "B", "C")
+    mistnost.predat(0, 2, CAS)
+
+    assert mistnost.odebrat(2, 0) == set()
+
+    assert jmena(mistnost) == ["B", "C"]
+    assert mistnost.zakladatel == 1
+    assert mistnost.hrac_podle_tokenu(tokeny[2]) == 1
+
+
+@pytest.mark.parametrize("ja, koho, text", [
+    (1, 2, "Hráče může odebrat jen zakladatel."),
+    (1, 0, "Hráče může odebrat jen zakladatel."),
+    (0, 0, "Sebe neodebereš, na to je tlačítko Opustit."),
+    (0, 3, "Takový hráč ve hře není."),
+    (0, -1, "Takový hráč ve hře není."),
+    (0, True, "Takový hráč ve hře není."),
+], ids=["nezakladatel", "nezakladatel_zakladatele", "sebe", "mimo_rozsah",
+        "zaporny", "bool"])
+def test_neplatne_odebrani_se_odmitne(ja, koho, text):
+    mistnost, _ = mistnost_s_hraci("A", "B", "C")
+
+    odmitne(mistnost, lambda: mistnost.odebrat(ja, koho), text)
+
+
+def test_z_rozehrane_hry_nejde_odebrat():
+    mistnost, _ = mistnost_s_hraci("A", "B", "C")
+    mistnost.start(0)
+
+    odmitne(mistnost, lambda: mistnost.odebrat(0, 1),
+            "Z rozehrané hry nejde nikoho odebrat.")
+
+
+@pytest.mark.parametrize("ve_hre", [False, True], ids=["lobby", "hra"])
+def test_zakladatel_ukonci_hru_a_dostane_vsechna_spojeni(ve_hre):
+    mistnost, tokeny = mistnost_s_hraci("A", "B", "C")
+    if ve_hre:
+        mistnost.start(0)
+    a1, a2, b = object(), object(), object()
+    mistnost.spojeni = {tokeny[0]: {a1, a2}, tokeny[1]: {b}}
+
+    assert mistnost.ukoncit(0) == {a1, a2, b}
+    assert mistnost.spojeni == {}
+
+
+def test_hru_ukonci_jen_zakladatel():
+    mistnost, tokeny = mistnost_s_hraci("A", "B")
+    mistnost.start(0)
+    mistnost.spojeni = {tokeny[1]: {object()}}
+    spojeni_pred = dict(mistnost.spojeni)
+
+    odmitne(mistnost, lambda: mistnost.ukoncit(1),
+            "Hru může ukončit jen zakladatel.")
+    assert mistnost.spojeni == spojeni_pred
+
+
 # ------------------------------------------------- předání a převzetí role
 
 def test_predani_role_v_lobby():
