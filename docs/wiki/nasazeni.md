@@ -28,7 +28,7 @@ sudo tailscale serve --bg --http=8000 http://127.0.0.1:8000
 tailscale serve status | grep -A2 :8000
 ```
 
-Hráči pak otevřou `http://server:8000` na zařízení v tailnetu. Kdo má vlastní účet Tailscale, tomu se server nasdílí (administrace Tailscale: *Machines → server → Share*). HTTPS certifikáty se nezapínají (rozhodnutí 2026-11-28), proto na `http://` nefunguje zápis odkazu do schránky (řeší KR-020).
+Hráči pak otevřou `http://server:8000` na zařízení v tailnetu. Kdo má vlastní účet Tailscale, tomu se server nasdílí (administrace Tailscale: *Machines → server → Share*). HTTPS certifikáty se nezapínají (rozhodnutí 2026-11-28), proto na `http://` nefunguje zápis odkazu do schránky. Web pak odkaz ukáže v poli, které se klepnutím označí, a hráč ho zkopíruje ručně (KR-020).
 
 Zapsat do `self_hosting/server/CHANGELOG.md`.
 

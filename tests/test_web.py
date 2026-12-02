@@ -111,3 +111,71 @@ def test_web_neodkazuje_na_obrazky_obalky():
 def test_kontrola_najde_obrazek_obalky(tmp_path, nazev, obsah):
     (tmp_path / nazev).write_text(obsah, "utf-8")
     assert odkazy_na_obalku(tmp_path) == [nazev]
+
+
+# --- KR-020: odkaz k ručnímu zkopírování na http:// (SPECIFIKACE §2 scénář 14) ---
+
+INDEX_HTML = WEB / "index.html"
+
+
+def prvek_podle_id(html, ident):
+    """Vrátí otevírací značku prvku s daným id (nebo None)."""
+    nalez = re.search(rf'<[a-z]+\b[^>]*\bid="{ident}"[^>]*>', html)
+    return nalez.group(0) if nalez else None
+
+
+def telo_funkce(zdroj, zacatek):
+    """Vrátí kód od `zacatek` po první řádek, který začíná na `}` bez odsazení."""
+    od = zdroj.index(zacatek)
+    return zdroj[od:zdroj.index("\n}", od)]
+
+
+@pytest.mark.parametrize("ident", ["lobby-odkaz", "navrat-odkaz"])
+def test_odkaz_je_v_poli_jen_pro_cteni(ident):
+    znacka = prvek_podle_id(INDEX_HTML.read_text("utf-8"), ident)
+    assert znacka is not None and znacka.startswith("<input")
+    assert "readonly" in znacka
+
+
+def test_pole_s_odkazem_je_v_lobby():
+    html = INDEX_HTML.read_text("utf-8")
+    lobby = html[html.index('<section id="lobby"'):]
+    lobby = lobby[:lobby.index("</section>")]
+    assert 'id="lobby-odkaz"' in lobby
+    # blok se ukáže, až když schránka chybí nebo selže
+    assert "hidden" in prvek_podle_id(html, "lobby-odkaz-blok")
+
+
+def test_schranka_se_zkousi_jen_na_zabezpecene_adrese():
+    zdroj = APP_JS.read_text("utf-8")
+    funkce = telo_funkce(zdroj, "async function zkopirujDoSchranky(")
+    assert "!navigator.clipboard" in funkce and "isSecureContext" in funkce
+    assert "navigator.clipboard.writeText(text)" in funkce
+    assert "catch" in funkce and "return false" in funkce
+    # do schránky se zapisuje jen tady, nikde jinde
+    assert zdroj.count("navigator.clipboard.writeText") == 1
+
+
+@pytest.mark.parametrize("tlacitko, pole, napoveda", [
+    ("#kopirovat", "#lobby-odkaz", "#lobby-odkaz-blok"),
+    ("#navrat-kopirovat", "#navrat-odkaz", "#navrat-rucne"),
+])
+def test_bez_schranky_zustane_odkaz_oznaceny_v_poli(tlacitko, pole, napoveda):
+    zdroj = APP_JS.read_text("utf-8")
+    od = zdroj.index(f'$("{tlacitko}").addEventListener("click"')
+    obsluha = zdroj[od:zdroj.index("\n});", od)]
+    assert "await zkopirujDoSchranky(" in obsluha
+    assert f'$("{napoveda}").hidden = false' in obsluha
+    assert f'oznacPole($("{pole}"))' in obsluha or "oznacPole(pole)" in obsluha
+    # pole ani nápověda se nezavírají časovačem jako hláška
+    assert "setTimeout" not in obsluha
+
+
+@pytest.mark.parametrize("ident", ["#lobby-odkaz", "#navrat-odkaz"])
+def test_pole_se_oznaci_jednim_klepnutim(ident):
+    zdroj = APP_JS.read_text("utf-8")
+    assert re.search(rf'for \(const id of \[[^\]]*"{ident}"[^\]]*\]\) {{\n'
+                     r'  \$\(id\)\.addEventListener\("click", \(e\) => oznacPole\(e\.target\)\);',
+                     zdroj)
+    funkce = telo_funkce(zdroj, "function oznacPole(")
+    assert "select()" in funkce and "setSelectionRange(0, pole.value.length)" in funkce

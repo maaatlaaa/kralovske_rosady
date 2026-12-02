@@ -72,7 +72,7 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
     - Když zakladatel nemá žádné spojení déle než 10 minut, každý připojený hráč vidí **Převzít roli zakladatele**. Kdo klikne první, je zakladatel. Ve hře se to zapíše do průběhu hry.
     - Čas odpojení drží server jen v paměti; po restartu se počítá od startu serveru. Když limit uplyne, server ostatním sám pošle nový stav, aby tlačítko uviděli.
     - Nový zakladatel pak může původnímu vydat návratový odkaz. Tím se řeší zakladatel, který ztratil zařízení.
-14. **Odkaz k ručnímu zkopírování** [KR-020]. Když prohlížeč nepovolí zápis do schránky (na `http://`), odkaz zůstane v poli, které jde označit a zkopírovat. Pole nezmizí po 4 s.
+14. **Odkaz k ručnímu zkopírování** [KR-020]. Když prohlížeč nepovolí zápis do schránky (na `http://`), odkaz zůstane v poli jen pro čtení, které se označí jedním klepnutím a jde zkopírovat. Pole nezmizí po 4 s, v lobby zůstane, dokud hráč lobby neopustí. Totéž platí pro návratový odkaz (scénář 10). Na zabezpečené adrese (`https://`, `localhost`) se odkaz dál zapíše rovnou do schránky.
 
 ## 2a. Milník M1 Rodinná partie: Scénáře k vyzkoušení
 Demo milníku (stav v Roadmapě v [PROJEKT.md](PROJEKT.md)). Matouš ho prokliká v náhledu ze `staging` (`http://server:8204`, jen tailnet) na aspoň dvou zařízeních (PC, tablet nebo druhý prohlížeč). Hráči si demo založí sami se smyšlenými jmény, seed ani účty nejsou potřeba.
@@ -83,7 +83,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 
 | | Scénář | Dnes |
 |---|---|---|
-| D1 | Založení a pozvání | funguje, chybí pole s odkazem na `http://` [KR-020] |
+| D1 | Založení a pozvání | funguje (pole s odkazem na `http://` hotové, KR-020) |
 | D2 | Partie do konce a Sál slávy | funguje; místní čas v Sálu slávy zatím hlídá jen test, v sestaveném obrazu neověřen [KR-025] |
 | D3 | Výpadek a restart | funguje |
 | D4 | Návrat z jiného zařízení | akce hotové (KR-008), E2E test chybí [KR-029] |
@@ -92,7 +92,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 
 1. **D1 Založení a pozvání** (zakladatel a 1–3 hráči, každý na svém zařízení).
    - Zakladatel na PC zadá jméno a klikne **Založit novou hru**, pak *Zkopírovat odkaz pro ostatní*.
-   - Na `http://` se odkaz ukáže v poli, které jde označit a zkopírovat, a pole nezmizí [KR-020].
+   - Na `http://` se odkaz ukáže v poli, které jde označit a zkopírovat, a pole nezmizí (KR-020).
    - Ostatní otevřou odkaz, nebo na úvodu zadají čtyřpísmenný kód, pak jméno a **Připojit se**. Jméno, které už ve hře je, se odmítne.
    - **Na konci:** všichni vidí v lobby stejný seznam hráčů se zelenou tečkou u připojených, zakladatel má korunu a tlačítko **Spustit hru**.
 2. **D2 Partie do konce a Sál slávy** (2–4 hráči).
