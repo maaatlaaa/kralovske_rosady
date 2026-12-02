@@ -425,7 +425,7 @@ function tlacitkoNavrat(i, jmeno) {
     class: "tlacitko male",
     title: `Vydat návratový odkaz pro hráče ${jmeno}`,
     onclick: () => {
-      if (confirm(`Vydat návratový odkaz pro hráče ${jmeno}? Jeho dosavadní zařízení pak přestane platit.`)) {
+      if (confirm(`Vydat návratový odkaz pro hráče ${jmeno}? Až ho použije, jeho dosavadní zařízení přestane platit.`)) {
         posli({ akce: "vydat_navrat", hrac: i });
       }
     },
