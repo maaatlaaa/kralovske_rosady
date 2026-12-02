@@ -179,3 +179,12 @@ def test_pole_se_oznaci_jednim_klepnutim(ident):
                      zdroj)
     funkce = telo_funkce(zdroj, "function oznacPole(")
     assert "select()" in funkce and "setSelectionRange(0, pole.value.length)" in funkce
+
+
+def test_pole_s_odkazem_zmizi_po_odchodu_z_lobby():
+    """Po odchodu z lobby (Opustit, odebrání, start hry) se pole schová a vyprázdní,
+    aby se po návratu do stejné lobby neukázalo samo (SPECIFIKACE §2 scénář 14)."""
+    funkce = telo_funkce(APP_JS.read_text("utf-8"), "function ukaz(")
+    assert 'obrazovka !== "lobby"' in funkce
+    assert '$("#lobby-odkaz-blok").hidden = true' in funkce
+    assert '$("#lobby-odkaz").value = ""' in funkce

@@ -16,7 +16,7 @@
 | `tests/pomocne.py`, `tests/conftest.py` | sdílené pomůcky testů: náhodný platný krok enginu, testovací klient, továrna aplikace pro skutečný uvicorn, založení hry, čtení stavu, dočasná složka s daty (bez vlastních testů) |
 | `tests/test_limity.py` | čištění jmen (řídicí a neviditelné znaky), zpráva WebSocketu nad 4096 bajtů a přesně na limitu, 51. místnost, uvolnění místa smazáním neaktivní nebo opuštěné místnosti, akce ve smazané místnosti, stará kopie souboru místnosti |
 | `tests/test_logy.py` | log bez tokenů, IP a jmen: `--no-access-log` v `Dockerfile`, události místností a chyby načtení v logu aplikace, výstup skutečného uvicornu spuštěného s přepínači z `Dockerfile` (založení, tah, platný i neplatný token, neznámá cesta) |
-| `tests/test_web.py` | `web/app.js` používá `innerHTML` jen s konstantou `KORUNA` |
+| `tests/test_web.py` | `web/app.js` používá `innerHTML` jen s konstantou `KORUNA`; web neodkazuje na obrázky obálky; odkaz k ručnímu zkopírování (KR-020): pole jen pro čtení v lobby a v dialogu návratu, označení jedním klepnutím, schránka jen na zabezpečené adrese, bez schránky pole zůstane bez časovače a po odchodu z lobby zmizí |
 | `tests/test_zavislosti.py` | všechny řádky `requirements*.txt` (kromě `-r`) mají pevnou verzi `==` |
 | `tests/test_docker.py` | `Dockerfile` má `USER 1000:1000`, `TZ=Europe/Prague`, ověřuje při sestavení soubor zóny a předá `/data` před `VOLUME`; `.dockerignore` vyřadí podklady mimo obraz a nic potřebného; datum v Sálu slávy v zóně z `Dockerfile` je místní. Obraz se nesestavuje |
 

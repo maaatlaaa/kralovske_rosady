@@ -161,6 +161,11 @@ function zapomenHru(kod) {
 
 function ukaz(obrazovka) {
   for (const id of ["domu", "lobby", "hra"]) $("#" + id).hidden = id !== obrazovka;
+  // pole s odkazem pro ostatní (KR-020) platí, jen dokud hráč lobby neopustí
+  if (obrazovka !== "lobby") {
+    $("#lobby-odkaz-blok").hidden = true;
+    $("#lobby-odkaz").value = "";
+  }
 }
 
 // -------------------------------------------------------------- smerovani
