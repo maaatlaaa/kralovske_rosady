@@ -246,7 +246,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 - Tvar `http://<adresa>/#KOD/<klic>`. Klíč je ve fragmentu, takže se neposílá na server ani do logů. Server posílá jen cestu `/#KOD/<klic>`, web před ni dá adresu, na které ho zakladatel má otevřený.
 - Klíč: `secrets.token_urlsafe(16)`. Na serveru se ukládá jen jeho SHA-256 [test `test_klic_neni_v_logu_ani_v_souboru`]. Platí 24 hodin (`PLATNOST_NAVRATU` v `rosady/mistnosti.py`) a jen jednou (rozhodnutí 2026-11-29), i po restartu serveru [test `test_odkaz_plati_i_po_restartu`]. Nové vydání pro stejného hráče zruší předchozí.
 - Uplatnění dá hráči nový token, starý přestane platit a jeho spojení dostanou `neplatne`. Ruka, pořadí ani body se nemění.
-- Web po otevření zavolá `POST /api/mistnosti/{kod}/navrat`, klíč hned smaže z adresy (`/#KOD`), uloží nový token a připojí se. Neplatný odkaz ukáže hlášku na úvodu.
+- Web po otevření zavolá `POST /api/mistnosti/{kod}/navrat`, klíč hned smaže z adresy (`/#KOD`), uloží nový token a připojí se. Když už je na zařízení tahle hra uložená (třeba zakladatel otevře odkaz u sebe), web se před použitím klíče zeptá, jestli ji smí přepsat. Neplatný odkaz ukáže hlášku na úvodu.
 - Ztracený zakladatel: roli převezme jiný hráč (scénář 13) a vydá původnímu odkaz [test `test_po_predani_vyda_odkaz_novy_zakladatel`].
 
 ## 5. Pravidla a výpočty

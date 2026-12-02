@@ -180,13 +180,22 @@ let uplatnujiNavrat = false;
 /** vymeni klic z navratoveho odkazu za novy token a pripoji se do hry */
 async function uplatniNavrat(kod, klic) {
   if (uplatnujiNavrat) return;
-  uplatnujiNavrat = true;
   // klic se z adresy hned smaze, at nezustane v historii prohlizece
   history.replaceState(null, "", `#${kod}`);
+  // odkaz prepise ulozenou hru (napr. zakladatel otevre odkaz u sebe):
+  // klic jde pouzit jen jednou, proto se ptame driv, nez ho posleme
+  const ulozena = mojeHry()[kod];
+  if (ulozena && !confirm(`Na tomhle zařízení už v téhle hře hraješ jako ${ulozena.jmeno}. Když odkaz použiješ, bude tu hrát hráč, pro kterého je odkaz. Pokračovat?`)) {
+    smeruj();
+    return;
+  }
+  uplatnujiNavrat = true;
+  // stare spojeni server po navratu zavre zpravou `neplatne`; odpojit ho
+  // predem, at ta zprava nesmaze nove ulozenou hru ani neukaze chybu
+  if (kodHry === kod) odpojSoket();
   try {
     const odpoved = await api(`/api/mistnosti/${kod}/navrat`, { klic });
     ulozHru(odpoved.kod, odpoved.token, odpoved.jmeno);
-    if (kodHry === odpoved.kod) odpojSoket();
     smeruj();
   } catch (chyba) {
     odpojSoket();
