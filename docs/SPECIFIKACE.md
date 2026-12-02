@@ -16,12 +16,13 @@ Hodnoty označené „návrh“ navrhla session. Změna je rozhodnutí Matouše.
 
 | Role | Kdo | Co smí |
 |---|---|---|
-| **Hráč** | kdo má platný token místnosti | vidět svou ruku a veřejný stav hry [kód] [test `test_pohled_skryva_cizi_karty`]; táhnout, jen když je na tahu [test `test_hrac_mimo_tah_nevylozi`]; rozhodnout jen svůj Převlek nebo Zrádce [test `test_cizi_volbu_nikdo_jiny_nerozhodne`]; potvrdit výsledky kola za sebe [kód]; opustit lobby [kód] [test `test_opusteni_lobby`]; převzít roli zakladatele, když je zakladatel odpojený déle než 10 minut [KR-019] |
-| **Zakladatel** | hráč, který místnost založil (dnes vždy hráč s indexem 0) | vše jako hráč a navíc: spustit hru [test `test_lobby_a_start`, `test_start_od_nezakladatele_se_odmitne`]; pokračovat po kole za všechny [test `test_pokracovat_za_vsechny_od_nezakladatele_se_odmitne`]; odebrat hráče v lobby [KR-018]; ukončit hru v jakékoli fázi [KR-018]; předat roli jinému hráči [KR-019]; vydat návratový odkaz odpojenému hráči [KR-008] |
+| **Hráč** | kdo má platný token místnosti | vidět svou ruku a veřejný stav hry [kód] [test `test_pohled_skryva_cizi_karty`]; táhnout, jen když je na tahu [test `test_hrac_mimo_tah_nevylozi`]; rozhodnout jen svůj Převlek nebo Zrádce [test `test_cizi_volbu_nikdo_jiny_nerozhodne`]; potvrdit výsledky kola za sebe [kód]; opustit lobby [kód] [test `test_opusteni_lobby`]; převzít roli zakladatele, když je zakladatel odpojený déle než 10 minut [test `test_prevzeti_po_limitu_odpojeni`, `test_prevzeti_pred_limitem_se_odmitne`] |
+| **Zakladatel** | hráč s indexem v poli `zakladatel` místnosti (§3.1): na začátku ten, kdo místnost založil, pak komu roli předal nebo kdo ji převzal | vše jako hráč a navíc: spustit hru [test `test_lobby_a_start`, `test_start_od_nezakladatele_se_odmitne`]; pokračovat po kole za všechny [test `test_pokracovat_za_vsechny_od_nezakladatele_se_odmitne`]; odebrat hráče v lobby [KR-018]; ukončit hru v jakékoli fázi [KR-018]; předat roli jinému hráči [test `test_predani_role_ve_hre`, `test_neplatne_predani_se_odmitne`]; vydat návratový odkaz odpojenému hráči [KR-008] |
 | **Správce** | Matouš na serveru | nasazení, úprava a mazání souborů v `data/` podle [wiki](wiki/README.md). V aplikaci žádnou roli nemá. |
 
 - Zakladatel nemůže táhnout za jiné, vidět cizí ruku ani rozhodovat cizí Převlek a Zrádce.
-- Když zakladatel opustí lobby, roli dostane hráč, který se připojil po něm [kód: role = index 0]. Po [KR-019] stejně: další hráč v pořadí.
+- Když zakladatel opustí lobby, roli dostane další hráč v pořadí (po posledním první) a indexy ostatních se posunou [test `test_odchod_z_lobby_posune_index_zakladatele`].
+- Všechny kontroly „jen zakladatel“ jdou přes pole `zakladatel` [kód `Mistnost.je_zakladatel`].
 - Engine umí pohled diváka (`Hra.pohled(None)`), server ho nepoužívá. Diváci nejsou v rozsahu.
 
 ## 2. Scénáře
@@ -37,7 +38,7 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
    - Hráč otevře odkaz `/#KOD` (tlačítko *Zkopírovat odkaz pro ostatní*) nebo zadá kód, pak jméno a **Připojit se**.
    - Server ho přidá na konec seznamu hráčů a všem pošle nový stav.
    - Připojení jde jen v lobby, do 6 hráčů a s jménem, které v místnosti ještě není (bez ohledu na velikost písmen).
-3. **Start.** Zakladatel klikne **Spustit hru** (2–6 hráčů). Vznikne `Hra`, první táhne zakladatel [test `test_prvni_kolo_zacina_hrac_s_indexem_0`, `test_po_startu_je_na_tahu_zakladatel`]. Všem přijde stav s rukou.
+3. **Start.** Zakladatel klikne **Spustit hru** (2–6 hráčů). Vznikne `Hra`, první táhne zakladatel [test `test_prvni_kolo_zacina_hrac_s_indexem_0`, `test_po_startu_je_na_tahu_zakladatel`]. Když zakladatel v lobby dostal roli předáním a nemá index 0, pořadí hráčů se při startu otočí, aby byl první a ostatní šli ve stejném sledu za ním [test `test_po_predani_v_lobby_zacina_hru_novy_zakladatel`]. Všem přijde stav s rukou.
 4. **Tah.**
    - Hráč na tahu klepne na kartu v ruce a pak na sloupec.
    - Okamžité schopnosti se provedou podle pravidel (§5). Převlek a Zrádce čekají na rozhodnutí vlastníka (fáze `volba`).
@@ -66,9 +67,10 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
     - Zakladatel klikne **Ukončit hru** a potvrdí v dialogu.
     - Místnost se smaže a do Sálu slávy se nic nezapíše.
     - Všichni připojení dostanou hlášku „Zakladatel hru ukončil.“ a vrátí se na úvod.
-13. **Předání a převzetí role zakladatele** [KR-019].
-    - Zakladatel předá roli vybranému hráči.
-    - Když zakladatel nemá žádné spojení déle než 10 minut, každý připojený hráč vidí **Převzít roli zakladatele**. Kdo klikne první, je zakladatel.
+13. **Předání a převzetí role zakladatele** [kód `Mistnost.predat`, `Mistnost.prevzit`].
+    - Zakladatel u jiného hráče klikne **Předat roli** a potvrdí (v lobby i ve hře). Ve hře se to zapíše do průběhu hry.
+    - Když zakladatel nemá žádné spojení déle než 10 minut, každý připojený hráč vidí **Převzít roli zakladatele**. Kdo klikne první, je zakladatel. Ve hře se to zapíše do průběhu hry.
+    - Čas odpojení drží server jen v paměti; po restartu se počítá od startu serveru. Když limit uplyne, server ostatním sám pošle nový stav, aby tlačítko uviděli.
     - Nový zakladatel pak může původnímu vydat návratový odkaz. Tím se řeší zakladatel, který ztratil zařízení.
 14. **Odkaz k ručnímu zkopírování** [KR-020]. Když prohlížeč nepovolí zápis do schránky (na `http://`), odkaz zůstane v poli, které jde označit a zkopírovat. Pole nezmizí po 4 s.
 
@@ -86,7 +88,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 | D3 | Výpadek a restart | funguje |
 | D4 | Návrat z jiného zařízení | chybí [KR-008] |
 | D5 | Zakladatel odebere hráče a ukončí hru | chybí [KR-018] |
-| D6 | Předání a převzetí role zakladatele | chybí [KR-019] |
+| D6 | Předání a převzetí role zakladatele | akce hotové (KR-019), E2E test chybí [KR-029] |
 
 1. **D1 Založení a pozvání** (zakladatel a 1–3 hráči, každý na svém zařízení).
    - Zakladatel na PC zadá jméno a klikne **Založit novou hru**, pak *Zkopírovat odkaz pro ostatní*.
@@ -126,18 +128,18 @@ Data jsou JSON soubory v `DATA_DIR` (výchozí `data/`, v Dockeru `/data`). Žá
 | Pole | Typ | Význam |
 |---|---|---|
 | `kod` | řetězec | 4 znaky z `ABCDEFGHJKLMNPQRSTUVWXYZ` (bez I a O), unikátní mezi místnostmi |
-| `hraci` | pole `{jmeno, token}` | pořadí = index hráče (0 = zakladatel); `token` je `secrets.token_urlsafe(16)` |
+| `hraci` | pole `{jmeno, token}` | pořadí = index hráče; `token` je `secrets.token_urlsafe(16)` |
 | `zmeneno` | číslo | čas poslední změny (Unix, s) |
 | `zapsano_do_salu` | bool | hra už je v Sálu slávy (chybí = `false`) |
 | `hra` | `null` nebo objekt 3.2 | `null` = lobby |
-| `zakladatel` | celé číslo | [KR-019] index zakladatele, chybí = 0 |
+| `zakladatel` | celé číslo | index zakladatele v `hraci`, chybí = 0 [test `test_stary_soubor_bez_zakladatele_se_nacte`] |
 | `navraty` | objekt | [KR-008] `{"<index hráče>": {"hash": sha256 klíče hex, "plati_do": Unix s}}`, chybí = `{}`, pro hráče nejvýš jeden platný |
 
 Každý zápis jde přes dočasný soubor `.tmp` a přejmenování [kód `zapis_atomicky`] [test `test_preruseny_druhy_zapis_mistnosti_necha_citelny_soubor`].
 
 **Načtení při startu** [kód `Uloziste._nacti`, `Mistnost.ze_slovniku`]:
 - Soubor, který nejde přečíst jako JSON nebo nemá čekaný tvar, server přeskočí, zapíše varování do logu a nechá ho beze změny. Nesmaže ho ani jako neaktivní [test `test_poskozeny_soubor_mistnosti_server_preskoci`, `test_mistnost_necekaneho_tvaru_server_preskoci`, `test_stary_soubor_necekaneho_tvaru_se_nesmaze`].
-- Kontroluje se: `kod` je řetězec, `hraci` pole s textovým `jmeno` a `token`, `zmeneno` číslo, `hra` je `null` nebo má všechna pole 3.2 a jde z ní sestavit pohled každého hráče. Jiné hodnoty uvnitř stavu hry se neověřují.
+- Kontroluje se: `kod` je řetězec, `hraci` pole s textovým `jmeno` a `token`, `zmeneno` číslo, `zakladatel` celé číslo, které je index hráče, `hra` je `null` nebo má všechna pole 3.2 a jde z ní sestavit pohled každého hráče. Jiné hodnoty uvnitř stavu hry se neověřují.
 - Kód přeskočeného souboru nedostane žádná nová místnost, takže se soubor nepřepíše [test `test_nova_mistnost_neprepise_nenacteny_soubor`].
 
 ### 3.2 Stav hry `hra` [kód `Hra.do_slovniku`]
@@ -173,8 +175,8 @@ Pole záznamů `{"datum": "RRRR-MM-DD HH:MM", "poradi": [{"jmeno", "body"}]}` v 
 ## 4. Rozhraní
 ### 4.1 Obrazovky (`web/index.html`, `web/app.js`)
 - **Úvod:** jméno, založení, připojení kódem, **Moje hry**, *Sál slávy* a *Pravidla a karty* (dialogy).
-- **Lobby:** kód, seznam hráčů s příznakem připojení, *Zkopírovat odkaz pro ostatní*, *Spustit hru* (zakladatel), *Opustit*.
-- **Hra:** cílové karty a sloupce, ruka, rozhodnutí o Převleku a Zrádci, výsledky kola, konečné pořadí, záznam průběhu, hráči s body. Detail karty klepnutím.
+- **Lobby:** kód, seznam hráčů s příznakem připojení a korunou u zakladatele, *Zkopírovat odkaz pro ostatní*, *Spustit hru* (zakladatel), *Předat roli* u ostatních hráčů (zakladatel), *Převzít roli zakladatele* (když `lze_prevzit`), *Opustit*.
+- **Hra:** cílové karty a sloupce, ruka, rozhodnutí o Převleku a Zrádci, výsledky kola, konečné pořadí, záznam průběhu, hráči s body a korunou u zakladatele, *Předat roli* (zakladatel) a *Převzít roli zakladatele* (když `lze_prevzit`). Detail karty klepnutím.
 - Upozornění na tah: text a tečka v titulku stránky.
 - Texty jsou česky a tykají (brief, Tón).
 
@@ -227,12 +229,12 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 | `pokracovat` | `za_vsechny` (bool) | kdokoli za sebe ve fázi `vyhodnoceni`; `za_vsechny` jen zakladatel |
 | `odebrat` | `hrac` (index) | [KR-018] zakladatel, jen lobby, ne sám sebe |
 | `ukoncit` | – | [KR-018] zakladatel, kdykoli |
-| `predat` | `hrac` (index) | [KR-019] zakladatel, jiný hráč místnosti |
-| `prevzit` | – | [KR-019] kdokoli, když zakladatel nemá spojení déle než 10 minut |
+| `predat` | `hrac` (index) | zakladatel, jiný hráč místnosti, v lobby i ve hře |
+| `prevzit` | – | kdokoli, když zakladatel nemá spojení déle než 10 minut (`ODPOJENI_ZAKLADATELE`) |
 | `vydat_navrat` | `hrac` (index) | [KR-008] zakladatel, pro jiného hráče, který právě není připojený, jen rozehraná hra |
 
 ### 4.4 Pohled hráče (`stav`) [kód `Mistnost.pohled`, `Hra.pohled`]
-- Místnost: `{kod, ja, zakladatel (bool: jsem zakladatel), hraci: [{jmeno, pripojen}], min_hracu, max_hracu, hra}`. [KR-019] přidá `zakladatel_index` a `lze_prevzit` (bool).
+- Místnost: `{kod, ja, zakladatel (bool: jsem zakladatel), zakladatel_index, lze_prevzit (bool: smím převzít roli), hraci: [{jmeno, pripojen}], min_hracu, max_hracu, hra}`.
 - `hra` je `null` (lobby), nebo pohled hry. Ten obsahuje:
   - `faze`, `kolo`, `pocet_kol`, `na_tahu`, `ja`,
   - `hraci` `[{jmeno, cilove_karty, skore}]`,
@@ -255,9 +257,10 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 - **Konstanty** (`rosady/karty.py`, `rosady/engine.py`, `rosady/mistnosti.py`, `rosady/uloziste.py`, `rosady/server.py`):
   - 2–6 hráčů, 6 kol, 3 karty v ruce, bonus specialisty 12,
   - kód místnosti má 4 znaky, místnost se smaže po 14 dnech nečinnosti,
+  - roli zakladatele jde převzít po 10 minutách bez jeho spojení (`ODPOJENI_ZAKLADATELE = 600` s),
   - nejvýš 50 místností najednou, zpráva WebSocketu nejvýš 4096 bajtů,
   - jméno má 1–20 znaků.
-- **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Odmítnutí tahu mimo pořadí, cizí volby, `start` a `za_vsechny` od nezakladatele hlídá `tests/test_server.py` [test].
+- **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Odmítnutí tahu mimo pořadí, cizí volby, `start`, `za_vsechny` a `predat` od nezakladatele a `prevzit` před limitem hlídá `tests/test_server.py` [test].
 - **Escapování** (BEZPECNOST §1): jména hráčů a záznamy se ve webu vkládají jen jako text (`h()`, `textContent`). `innerHTML` se smí použít jen pro konstanty z kódu (dnes `KORUNA`) [test `tests/test_web.py`]. Seznam povolených použití v testu smí jen klesat. Server jména neescapuje a posílá je jako text [test `test_jmeno_s_html_projde_do_stavu_jako_text`]. Odchylka od zadání KR-017 (rozhodl vedoucí 2026-11-29): ukázková jména `<script>alert(1)</script>` (25 znaků) a `"><img src=x onerror=1>` (23 znaků) do stavu projít nemůžou, protože jméno má nejvýš 20 znaků (§4.2). Průchod beze změny se proto testuje na zkrácených variantách `<script>a()</script>` a `"><img onerror=1>` (lobby, hra, záznamy, soubor místnosti) a u obou původních jmen se testuje odmítnutí s 422 [test `test_prilis_dlouhe_jmeno_s_html_se_odmitne`].
 
 ## 6. Nefunkční požadavky

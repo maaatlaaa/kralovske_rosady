@@ -13,9 +13,11 @@ výpadku nebo zavření prohlížeče vrátit do hry. Stav místností se uklád
 složky DATA_DIR, takže restart serveru hru nepřeruší.
 """
 
+import asyncio
 import json
 import logging
 import os
+import time
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -95,6 +97,13 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
     aplikace = FastAPI(title="Královské rošády")
     uloziste = Uloziste(data_dir)
     aplikace.state.uloziste = uloziste
+    # po restartu se odpojení zakladatele počítá od startu serveru
+    start_serveru = time.time()
+    for nactena in uloziste.mistnosti.values():
+        nactena.hlidej_zakladatele(start_serveru)
+    # kód místnosti -> naplánované rozeslání stavu, až půjde převzít roli
+    casovace = {}
+    ulohy = set()
 
     def najdi(kod):
         mistnost = uloziste.mistnosti.get(kod.upper())
@@ -106,12 +115,38 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
         """kazdemu pripojenemu hraci posle jeho pohled na hru"""
         for token, sokety in list(mistnost.spojeni.items()):
             ja = mistnost.hrac_podle_tokenu(token)
-            zprava = {"typ": "stav", "stav": mistnost.pohled(ja)}
+            zprava = {"typ": "stav", "stav": mistnost.pohled(ja, time.time())}
             for soket in list(sokety):
                 try:
                     await soket.send_json(zprava)
                 except Exception:  # pylint: disable=broad-except
                     sokety.discard(soket)
+
+    def hlidej_zakladatele(mistnost):
+        """Po změně spojení nebo role zapamatuje odpojení zakladatele.
+
+        Když je zakladatel bez spojení, naplánuje rozeslání stavu na chvíli,
+        kdy půjde roli převzít, ať ostatní uvidí tlačítko i bez další akce.
+        """
+        ted = time.time()
+        mistnost.hlidej_zakladatele(ted)
+        stary = casovace.pop(mistnost.kod, None)
+        if stary is not None:
+            stary.cancel()
+        zbyva = mistnost.zbyva_do_prevzeti(ted)
+        if zbyva is None:
+            return
+        smycka = asyncio.get_running_loop()
+
+        def ozvi_se():
+            casovace.pop(mistnost.kod, None)
+            if uloziste.existuje(mistnost):
+                uloha = smycka.create_task(rozesli(mistnost))
+                ulohy.add(uloha)
+                uloha.add_done_callback(ulohy.discard)
+
+        # sekunda navíc: limit musí být překročený, ne jen dosažený
+        casovace[mistnost.kod] = smycka.call_later(zbyva + 1, ozvi_se)
 
     @aplikace.get("/api/katalog")
     def api_katalog():
@@ -153,6 +188,7 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
             # mohla smazat a pozdější zápis by její soubor obnovil
             if mistnost.hraci:
                 uloziste.uloz(mistnost)
+                hlidej_zakladatele(mistnost)
             else:
                 uloziste.smaz(mistnost)
             for soket in sokety:
@@ -162,11 +198,18 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
             mistnost.start(ja)
         elif akce == "pokracovat":
             mistnost.pokracovat(ja, bool(zprava.get("za_vsechny")))
+        elif akce == "predat":
+            mistnost.predat(ja, int(zprava["hrac"]), time.time())
+        elif akce == "prevzit":
+            mistnost.prevzit(ja, time.time())
         else:
             zahraj(mistnost.rozehrana_hra(), ja, zprava)
         uloziste.uloz(mistnost)
         if akce == "start":
             log.info("místnost %s: hra spuštěna", mistnost.kod)
+        elif akce in ("predat", "prevzit"):
+            hlidej_zakladatele(mistnost)
+            log.info("místnost %s: změna zakladatele", mistnost.kod)
         return False
 
     @aplikace.websocket("/ws/{kod}")
@@ -181,6 +224,7 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
             return
 
         mistnost.spojeni.setdefault(token, set()).add(websocket)
+        hlidej_zakladatele(mistnost)
         await rozesli(mistnost)
         try:
             while True:
@@ -219,6 +263,7 @@ def vytvor_aplikaci(data_dir=DATA_DIR, obrazky_dir=OBRAZKY_DIR,
                 if not sokety:
                     del mistnost.spojeni[token]
             if uloziste.existuje(mistnost):
+                hlidej_zakladatele(mistnost)
                 await rozesli(mistnost)
 
     @aplikace.get("/health")

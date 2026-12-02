@@ -8,7 +8,8 @@ import pytest
 from rosady import mistnosti
 from rosady.engine import TAH, VYHODNOCENI, ChybaHry
 from rosady.karty import MAX_HRACU
-from rosady.mistnosti import MAX_STARI_MISTNOSTI, Mistnost, NeplatneJmeno
+from rosady.mistnosti import (MAX_STARI_MISTNOSTI, ODPOJENI_ZAKLADATELE,
+                              Mistnost, NeplatneJmeno)
 
 CAS = 1_000_000.0
 
@@ -182,6 +183,204 @@ def test_po_odchodu_zakladatele_prejde_role_na_dalsiho():
             "Hru může spustit jen ten, kdo ji založil.")
     mistnost.start(novy)
     assert [hrac["jmeno"] for hrac in mistnost.hra.hraci] == ["B", "C"]
+
+
+@pytest.mark.parametrize("odchazi, zakladatel_po, jmeno", [
+    (0, 0, "B"),   # nižší index: zakladatel se posune dopředu
+    (1, 1, "C"),   # sám zakladatel: roli dostane další v pořadí
+    (2, 1, "B"),   # vyšší index: beze změny
+], ids=["pred_zakladatelem", "zakladatel", "za_zakladatelem"])
+def test_odchod_z_lobby_posune_index_zakladatele(odchazi, zakladatel_po, jmeno):
+    mistnost, tokeny = mistnost_s_hraci("A", "B", "C", "D")
+    mistnost.predat(0, 1, CAS)
+
+    mistnost.opustit(odchazi)
+
+    assert mistnost.zakladatel == zakladatel_po
+    assert jmena(mistnost)[mistnost.zakladatel] == jmeno
+    assert mistnost.hrac_podle_tokenu(tokeny[odchazi]) is None
+
+
+def test_odchod_posledniho_zakladatele_preda_roli_prvnimu():
+    mistnost, _ = mistnost_s_hraci("A", "B", "C")
+    mistnost.predat(0, 2, CAS)
+
+    mistnost.opustit(2)
+
+    assert mistnost.zakladatel == 0
+    assert jmena(mistnost)[mistnost.zakladatel] == "A"
+
+
+# ------------------------------------------------- předání a převzetí role
+
+def test_predani_role_v_lobby():
+    mistnost, _ = mistnost_s_hraci("A", "B", "C")
+
+    mistnost.predat(0, 2, CAS)
+
+    assert mistnost.zakladatel == 2
+    assert mistnost.pohled(2)["zakladatel"]
+    assert not mistnost.pohled(0)["zakladatel"]
+    assert all(mistnost.pohled(ja)["zakladatel_index"] == 2 for ja in range(3))
+    assert mistnost.do_slovniku()["zakladatel"] == 2
+    odmitne(mistnost, lambda: mistnost.start(0),
+            "Hru může spustit jen ten, kdo ji založil.")
+
+
+def test_po_predani_v_lobby_zacina_hru_novy_zakladatel():
+    mistnost, tokeny = mistnost_s_hraci("A", "B", "C", "D")
+    mistnost.predat(0, 2, CAS)
+
+    mistnost.start(2)
+
+    # pořadí se otočí: zakladatel první, ostatní ve stejném sledu za ním
+    assert jmena(mistnost) == ["C", "D", "A", "B"]
+    assert [h["jmeno"] for h in mistnost.hra.hraci] == ["C", "D", "A", "B"]
+    assert mistnost.zakladatel == 0 and mistnost.hra.na_tahu == 0
+    assert mistnost.hrac_podle_tokenu(tokeny[2]) == 0
+    assert mistnost.hrac_podle_tokenu(tokeny[0]) == 2
+
+
+def test_predani_role_ve_hre_se_zapise_do_prubehu():
+    mistnost, _ = mistnost_s_hraci("A", "B")
+    mistnost.start(0)
+
+    mistnost.predat(0, 1, CAS)
+
+    assert mistnost.hra.zaznamy[-1] == \
+        "A předal(a) roli zakladatele hráči B."
+    mistnost.hra.faze = VYHODNOCENI
+    odmitne(mistnost, lambda: mistnost.pokracovat(0, True),
+            "Za všechny může pokračovat jen zakladatel.")
+    mistnost.pokracovat(1, True)
+
+
+@pytest.mark.parametrize("ja, komu, text", [
+    (1, 2, "Roli může předat jen zakladatel."),
+    (1, 0, "Roli může předat jen zakladatel."),
+    (0, 0, "Zakladatel už jsi ty."),
+    (0, 3, "Takový hráč ve hře není."),
+    (0, -1, "Takový hráč ve hře není."),
+    (0, True, "Takový hráč ve hře není."),
+    (0, "1", "Takový hráč ve hře není."),
+], ids=["nezakladatel", "nezakladatel_zpet", "sam_sobe", "mimo_rozsah",
+        "zaporny", "bool", "retezec"])
+def test_neplatne_predani_se_odmitne(ja, komu, text):
+    mistnost, _ = mistnost_s_hraci("A", "B", "C")
+
+    odmitne(mistnost, lambda: mistnost.predat(ja, komu, CAS), text)
+
+
+def odpojeny_zakladatel(ted=CAS):
+    """Rozehraná hra A, B; A (zakladatel) nemá spojení od `ted`, B je připojený."""
+    mistnost, tokeny = mistnost_s_hraci("A", "B")
+    mistnost.start(0)
+    mistnost.spojeni[tokeny[1]] = {"spojeni-b"}
+    mistnost.hlidej_zakladatele(ted)
+    return mistnost, tokeny
+
+
+def test_prevzeti_po_limitu():
+    mistnost, _ = odpojeny_zakladatel()
+    pozde = CAS + ODPOJENI_ZAKLADATELE + 1
+
+    assert mistnost.pohled(1, pozde)["lze_prevzit"]
+    mistnost.prevzit(1, pozde)
+
+    assert mistnost.zakladatel == 1
+    assert mistnost.hra.zaznamy[-1] == "B převzal(a) roli zakladatele."
+    stav = mistnost.pohled(1, pozde)
+    assert stav["zakladatel"] and not stav["lze_prevzit"]
+
+
+@pytest.mark.parametrize("za", [0, ODPOJENI_ZAKLADATELE - 1,
+                                ODPOJENI_ZAKLADATELE],
+                         ids=["hned", "pred_limitem", "presne_na_limitu"])
+def test_prevzeti_pred_limitem_se_odmitne(za):
+    mistnost, _ = odpojeny_zakladatel()
+
+    assert not mistnost.pohled(1, CAS + za)["lze_prevzit"]
+    odmitne(mistnost, lambda: mistnost.prevzit(1, CAS + za),
+            "Zakladatel tu byl nedávno, roli zatím převzít nejde.")
+
+
+def test_pripojeny_zakladatel_roli_neda():
+    mistnost, tokeny = odpojeny_zakladatel()
+    mistnost.spojeni[tokeny[0]] = {"spojeni-a"}
+    mistnost.hlidej_zakladatele(CAS + 5)
+    pozde = CAS + 10 * ODPOJENI_ZAKLADATELE
+
+    assert not mistnost.pohled(1, pozde)["lze_prevzit"]
+    odmitne(mistnost, lambda: mistnost.prevzit(1, pozde),
+            "Zakladatel tu byl nedávno, roli zatím převzít nejde.")
+
+
+def test_odpojeni_se_pocita_od_posledniho_odchodu():
+    mistnost, tokeny = odpojeny_zakladatel()
+    # zakladatel se vrátil a znovu odešel: čas běží od nového odchodu
+    mistnost.spojeni[tokeny[0]] = {"spojeni-a"}
+    mistnost.hlidej_zakladatele(CAS + 500)
+    del mistnost.spojeni[tokeny[0]]
+    mistnost.hlidej_zakladatele(CAS + 550)
+
+    assert not mistnost.lze_prevzit(CAS + ODPOJENI_ZAKLADATELE + 1)
+    assert mistnost.lze_prevzit(CAS + 550 + ODPOJENI_ZAKLADATELE + 1)
+    assert mistnost.zbyva_do_prevzeti(CAS + 550) == ODPOJENI_ZAKLADATELE
+
+
+def test_zakladatel_roli_neprevezme_sam_od_sebe():
+    mistnost, _ = odpojeny_zakladatel()
+
+    odmitne(mistnost, lambda: mistnost.prevzit(0, CAS + 10_000),
+            "Zakladatel už jsi ty.")
+
+
+def test_bez_casu_nejde_prevzit():
+    mistnost, _ = odpojeny_zakladatel()
+
+    assert not mistnost.pohled(1)["lze_prevzit"]
+
+
+def test_novy_zakladatel_se_odpocitava_od_predani():
+    mistnost, _ = mistnost_s_hraci("A", "B", "C")
+    mistnost.spojeni[mistnost.hraci[0]["token"]] = {"spojeni-a"}
+    mistnost.hlidej_zakladatele(CAS)
+
+    # C není připojený: ostatní ho můžou nahradit až po limitu od předání
+    mistnost.predat(0, 2, CAS + 100)
+
+    assert not mistnost.lze_prevzit(CAS + ODPOJENI_ZAKLADATELE + 1)
+    assert mistnost.lze_prevzit(CAS + 100 + ODPOJENI_ZAKLADATELE + 1)
+
+
+def test_stara_data_bez_zakladatele_maji_zakladatele_0():
+    mistnost, _ = mistnost_s_hraci("A", "B")
+    data = mistnost.do_slovniku()
+    del data["zakladatel"]
+
+    nactena = Mistnost.ze_slovniku(data)
+
+    assert nactena.zakladatel == 0
+    assert nactena.pohled(0)["zakladatel"]
+
+
+def test_zakladatel_se_ulozi_a_nacte():
+    mistnost, _ = mistnost_s_hraci("A", "B", "C")
+    mistnost.predat(0, 2, CAS)
+
+    nactena = Mistnost.ze_slovniku(mistnost.do_slovniku())
+
+    assert nactena.zakladatel == 2
+
+
+@pytest.mark.parametrize("hodnota", [3, -1, True, "1", None, 1.0])
+def test_neplatny_zakladatel_v_datech_se_odmitne(hodnota):
+    mistnost, _ = mistnost_s_hraci("A", "B", "C")
+    data = mistnost.do_slovniku()
+    data["zakladatel"] = hodnota
+
+    with pytest.raises(TypeError):
+        Mistnost.ze_slovniku(data)
 
 
 # ------------------------------------------------------------- čas a hranice

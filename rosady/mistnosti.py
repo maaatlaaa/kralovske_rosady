@@ -15,6 +15,8 @@ from .karty import MAX_HRACU, MIN_HRACU
 MAX_STARI_MISTNOSTI = 14 * 24 * 3600
 # řídicí a formátovací znaky Unicode se ze jména mažou (SPECIFIKACE §4.2)
 NEVIDITELNE_KATEGORIE = ("Cc", "Cf")
+# jak dlouho (s) musí být zakladatel bez spojení, než roli může převzít jiný
+ODPOJENI_ZAKLADATELE = 600
 
 
 class NeplatneJmeno(ChybaHry):
@@ -43,6 +45,11 @@ class Mistnost:
         self.hra = None
         self.zapsano_do_salu = False
         self.zmeneno = zmeneno
+        # index zakladatele v `hraci` (SPECIFIKACE §3.1)
+        self.zakladatel = 0
+        # od kdy zakladatel nemá žádné spojení; drží se jen v paměti, nastavuje
+        # ho `hlidej_zakladatele` (None = připojený nebo ještě nesledovaný)
+        self.zakladatel_bez_spojeni_od = None
         # token -> set otevřených spojení; plní je server, místnost je nepoužívá
         # k ničemu jinému než k příznaku „připojen“
         self.spojeni = {}
@@ -57,8 +64,39 @@ class Mistnost:
         return None
 
     def je_zakladatel(self, ja: int) -> bool:
-        """Zakladatel je první hráč v pořadí; po jeho odchodu další v pořadí."""
-        return ja == 0
+        """Jestli má hráč s indexem `ja` roli zakladatele."""
+        return ja == self.zakladatel
+
+    def zakladatel_pripojen(self) -> bool:
+        if not self.hraci:
+            return False
+        return bool(self.spojeni.get(self.hraci[self.zakladatel]["token"]))
+
+    def hlidej_zakladatele(self, ted: float) -> None:
+        """Zapamatuje si, od kdy je zakladatel bez spojení.
+
+        Server ji volá po každé změně spojení nebo role. Dokud je zakladatel
+        připojený, čas se nedrží; po odpojení se počítá od prvního volání
+        (po restartu serveru tedy od jeho startu).
+        """
+        if self.zakladatel_pripojen():
+            self.zakladatel_bez_spojeni_od = None
+        elif self.zakladatel_bez_spojeni_od is None:
+            self.zakladatel_bez_spojeni_od = ted
+
+    def lze_prevzit(self, ted: float | None) -> bool:
+        """Jestli je zakladatel bez spojení déle než `ODPOJENI_ZAKLADATELE`."""
+        if ted is None or self.zakladatel_pripojen():
+            return False
+        od = self.zakladatel_bez_spojeni_od
+        return od is not None and ted - od > ODPOJENI_ZAKLADATELE
+
+    def zbyva_do_prevzeti(self, ted: float) -> float | None:
+        """Za kolik sekund půjde roli převzít; None, když se nečeká."""
+        if self.zakladatel_pripojen() or self.zakladatel_bez_spojeni_od is None:
+            return None
+        return max(0.0, self.zakladatel_bez_spojeni_od
+                   + ODPOJENI_ZAKLADATELE - ted)
 
     def je_neaktivni(self, ted: float) -> bool:
         """Jestli se místnost nezměnila tak dlouho, že se má smazat."""
@@ -84,7 +122,13 @@ class Mistnost:
             raise ChybaHry("Hru může spustit jen ten, kdo ji založil.")
         if self.hra is not None:
             raise ChybaHry("Hra už běží.")
-        self.hra = Hra([h["jmeno"] for h in self.hraci])
+        # první kolo začíná zakladatel (README, Pravidla) a engine začíná
+        # hráčem s indexem 0: po předání role v lobby se pořadí otočí tak,
+        # aby zakladatel byl první a ostatní šli dál ve stejném sledu
+        poradi = self.hraci[ja:] + self.hraci[:ja]
+        self.hra = Hra([h["jmeno"] for h in poradi])
+        self.hraci = poradi
+        self.zakladatel = 0
 
     def opustit(self, ja: int) -> set:
         """Odebere hráče z lobby a vrátí jeho spojení, aby šla zavřít."""
@@ -92,6 +136,14 @@ class Mistnost:
             raise ChybaHry("Rozehranou hru nelze opustit.")
         token = self.hraci[ja]["token"]
         del self.hraci[ja]
+        # indexy za odcházejícím se posunou o jedno dopředu; odejde-li sám
+        # zakladatel, na jeho index se posune další hráč v pořadí
+        if ja < self.zakladatel:
+            self.zakladatel -= 1
+        elif ja == self.zakladatel:
+            self.zakladatel_bez_spojeni_od = None
+            if self.zakladatel >= len(self.hraci):
+                self.zakladatel = 0
         return self.spojeni.pop(token, set())
 
     def rozehrana_hra(self) -> Hra:
@@ -107,13 +159,51 @@ class Mistnost:
             raise ChybaHry("Za všechny může pokračovat jen zakladatel.")
         hra.pokracovat(ja, za_vsechny)
 
+    def predat(self, ja: int, hrac: int, ted: float) -> None:
+        """Zakladatel předá roli jinému hráči místnosti (v lobby i ve hře)."""
+        if not self.je_zakladatel(ja):
+            raise ChybaHry("Roli může předat jen zakladatel.")
+        if (isinstance(hrac, bool) or not isinstance(hrac, int)
+                or not 0 <= hrac < len(self.hraci)):
+            raise ChybaHry("Takový hráč ve hře není.")
+        if hrac == ja:
+            raise ChybaHry("Zakladatel už jsi ty.")
+        self._zmen_zakladatele(hrac, ted)
+        self._zaznam(f"{self.hraci[ja]['jmeno']} předal(a) roli zakladatele "
+                     f"hráči {self.hraci[hrac]['jmeno']}.")
+
+    def prevzit(self, ja: int, ted: float) -> None:
+        """Převezme roli zakladatele, který je dlouho bez spojení."""
+        if self.je_zakladatel(ja):
+            raise ChybaHry("Zakladatel už jsi ty.")
+        if not self.lze_prevzit(ted):
+            raise ChybaHry("Zakladatel tu byl nedávno, roli zatím převzít "
+                           "nejde.")
+        self._zmen_zakladatele(ja, ted)
+        self._zaznam(f"{self.hraci[ja]['jmeno']} převzal(a) roli zakladatele.")
+
+    def _zmen_zakladatele(self, hrac: int, ted: float) -> None:
+        self.zakladatel = hrac
+        self.zakladatel_bez_spojeni_od = None
+        self.hlidej_zakladatele(ted)
+
+    def _zaznam(self, text: str) -> None:
+        """Zapíše událost místnosti do průběhu hry; v lobby průběh není."""
+        if self.hra is not None:
+            # engine má jediné místo, které záznamy přidává a zkracuje
+            self.hra._zaznam(text)  # pylint: disable=protected-access
+
     # ---------------------------------------------------- pohled a data
 
-    def pohled(self, ja: int) -> dict:
+    def pohled(self, ja: int, ted: float | None = None) -> dict:
+        """Pohled hráče `ja`; bez času `ted` je `lze_prevzit` vždy false."""
         data = {
             "kod": self.kod,
             "ja": ja,
             "zakladatel": self.je_zakladatel(ja),
+            "zakladatel_index": self.zakladatel,
+            "lze_prevzit": (not self.je_zakladatel(ja)
+                            and self.lze_prevzit(ted)),
             "hraci": [{"jmeno": h["jmeno"],
                        "pripojen": bool(self.spojeni.get(h["token"]))}
                       for h in self.hraci],
@@ -126,6 +216,7 @@ class Mistnost:
     def do_slovniku(self) -> dict:
         return {"kod": self.kod, "hraci": self.hraci, "zmeneno": self.zmeneno,
                 "zapsano_do_salu": self.zapsano_do_salu,
+                "zakladatel": self.zakladatel,
                 "hra": self.hra.do_slovniku() if self.hra else None}
 
     @classmethod
@@ -134,6 +225,7 @@ class Mistnost:
         mistnost = cls(data["kod"], data["zmeneno"])
         mistnost.hraci = data["hraci"]
         mistnost.zapsano_do_salu = data.get("zapsano_do_salu", False)
+        mistnost.zakladatel = data.get("zakladatel", 0)
         if data["hra"] is not None:
             mistnost.hra = Hra.ze_slovniku(data["hra"])
         mistnost._over_tvar()
@@ -149,6 +241,9 @@ class Mistnost:
                 raise TypeError("jméno a token hráče musí být řetězce")
         if type(self.zmeneno) not in (int, float):
             raise TypeError("čas změny musí být číslo")
+        if (type(self.zakladatel) is not int
+                or not 0 <= self.zakladatel < max(1, len(self.hraci))):
+            raise TypeError("zakladatel musí být index hráče")
         # pohled čte většinu stavu hry, takže chybějící údaj se ukáže už tady
         for ja in range(len(self.hraci)):
             self.pohled(ja)

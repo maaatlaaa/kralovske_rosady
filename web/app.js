@@ -320,9 +320,11 @@ function vykresliLobby() {
       h("li", null,
         h("span", { class: "barva", style: `background:${barvaHrace(i)}` }),
         h("span", { class: "roztahni" }, hrac.jmeno,
-          i === mistnost.ja ? " (ty)" : "", i === 0 ? " 👑" : ""),
+          i === mistnost.ja ? " (ty)" : "", i === mistnost.zakladatel_index ? " 👑" : ""),
+        tlacitkoPredat(i, hrac.jmeno),
         h("span", { class: "pripojeni" + (hrac.pripojen ? " ano" : ""),
                     title: hrac.pripojen ? "připojen(a)" : "nepřipojen(a)" }))));
+  $("#prevzit-lobby").hidden = !mistnost.lze_prevzit;
   const pocet = mistnost.hraci.length;
   const lzeSpustit = pocet >= mistnost.min_hracu;
   $("#spustit").hidden = !mistnost.zakladatel;
@@ -334,6 +336,24 @@ function vykresliLobby() {
 }
 
 $("#spustit").addEventListener("click", () => posli({ akce: "start" }));
+
+// zakladatel vidí u ostatních hráčů tlačítko pro předání role
+function tlacitkoPredat(i, jmeno) {
+  if (!mistnost.zakladatel || i === mistnost.ja) return null;
+  return h("button", {
+    class: "tlacitko male",
+    title: `Předat roli zakladatele hráči ${jmeno}`,
+    onclick: () => {
+      if (confirm(`Předat roli zakladatele hráči ${jmeno}?`)) {
+        posli({ akce: "predat", hrac: i });
+      }
+    },
+  }, "Předat roli");
+}
+
+for (const id of ["#prevzit-lobby", "#prevzit-hra"]) {
+  $(id).addEventListener("click", () => posli({ akce: "prevzit" }));
+}
 $("#opustit").addEventListener("click", () => {
   const kod = kodHry;
   posli({ akce: "opustit" });
@@ -623,14 +643,17 @@ function vykresliHrace(hra) {
     h("li", { class: hra.faze === "tah" && hra.na_tahu === i ? "na-tahu" : null },
       h("span", { class: "barva", style: `background:${barvaHrace(i)}` }),
       h("div", { class: "roztahni" },
-        h("div", null, hrac.jmeno, i === hra.ja ? " (ty)" : ""),
+        h("div", null, hrac.jmeno, i === hra.ja ? " (ty)" : "",
+          i === mistnost.zakladatel_index ? " 👑" : ""),
         h("div", { class: "cilove-mini" },
           hrac.cilove_karty.map((k) => h("span", { title: k.kategorie }, `${k.kategorie} ${k.hodnota}`)))),
+      tlacitkoPredat(i, hrac.jmeno),
       h("span", { class: "skore", title: "body za cílové karty" }, hrac.skore),
       h("span", {
         class: "pripojeni" + (pripojeni[i] && pripojeni[i].pripojen ? " ano" : ""),
         title: pripojeni[i] && pripojeni[i].pripojen ? "připojen(a)" : "nepřipojen(a)",
       }))));
+  $("#prevzit-hra").hidden = !mistnost.lze_prevzit;
 }
 
 // ----------------------------------------------------------- dialogy
