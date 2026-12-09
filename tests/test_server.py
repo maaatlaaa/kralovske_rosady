@@ -10,7 +10,8 @@ import pytest
 from fastapi import WebSocketDisconnect
 
 from rosady.engine import KONEC, POCET_KOL, Hra
-from rosady.mistnosti import MAX_STARI_MISTNOSTI
+from rosady import mistnosti as modul_mistnosti
+from rosady.mistnosti import MAX_STARI_MISTNOSTI, ODPOJENI_ZAKLADATELE
 from tests.pomocne import klient, nahodny_krok, posledni_stav, zaloz_hru
 
 
@@ -295,6 +296,166 @@ def test_pokracovat_za_vsechny_od_nezakladatele_se_odmitne(slozka):
 JMENA_S_HTML = ["<script>a()</script>", '"><img onerror=1>']
 
 
+# ------------------------------------- role zakladatele (SPECIFIKACE §4.3, KR-019)
+
+def test_predani_role_ve_hre(slozka):
+    c = klient(slozka)
+    kod, tokeny, hra = spustena_hra(c, ["A", "B", "C"])
+
+    stav = proved_akci(c, kod, tokeny[0], {"akce": "predat", "hrac": 2})
+
+    assert stav["zakladatel_index"] == 2 and not stav["zakladatel"]
+    assert stav["hra"]["zaznamy"][-1] == \
+        "A předal(a) roli zakladatele hráči C."
+    with c.websocket_connect(f"/ws/{kod}?token={tokeny[2]}") as ws:
+        stav = posledni_stav(ws)
+    assert stav["zakladatel"] and stav["zakladatel_index"] == 2
+    ulozeno = json.loads(soubor_mistnosti(slozka, kod).read_text("utf-8"))
+    assert ulozeno["zakladatel"] == 2
+    # oprávnění zakladatele má teď C, ne A; kolo skončí po třech tazích
+    hra.hlavicka = [{"kategorie": "Hudba", "hodnota": 1} for _ in range(3)]
+    for hrac in range(3):
+        proved_akci(c, kod, tokeny[hrac],
+                    {"akce": "vyloz", "karta": 0, "sloupec": hrac})
+    assert hra.faze == "vyhodnoceni"
+    odmitni(c, slozka, kod, tokeny[0],
+            {"akce": "pokracovat", "za_vsechny": True},
+            "Za všechny může pokračovat jen zakladatel.")
+    stav = proved_akci(c, kod, tokeny[2],
+                       {"akce": "pokracovat", "za_vsechny": True})
+    assert (stav["hra"]["faze"], stav["hra"]["kolo"]) == ("tah", 1)
+
+
+def test_predani_role_v_lobby_a_start(slozka):
+    c = klient(slozka)
+    kod, tokeny = zaloz_hru(c, ["A", "B"])
+
+    proved_akci(c, kod, tokeny[0], {"akce": "predat", "hrac": 1})
+
+    odmitni(c, slozka, kod, tokeny[0], {"akce": "start"},
+            "Hru může spustit jen ten, kdo ji založil.")
+    stav = proved_akci(c, kod, tokeny[1], {"akce": "start"})
+    # první kolo začíná zakladatel: B je teď první v pořadí
+    assert [h["jmeno"] for h in stav["hra"]["hraci"]] == ["B", "A"]
+    assert stav["ja"] == 0 and stav["zakladatel"]
+    assert stav["hra"]["na_tahu"] == 0
+
+
+@pytest.mark.parametrize("token, zprava, text", [
+    (1, {"akce": "predat", "hrac": 2}, "Roli může předat jen zakladatel."),
+    (1, {"akce": "predat", "hrac": 1}, "Roli může předat jen zakladatel."),
+    (0, {"akce": "predat", "hrac": 0}, "Zakladatel už jsi ty."),
+    (0, {"akce": "predat", "hrac": 7}, "Takový hráč ve hře není."),
+], ids=["cizi_hraci", "sobe", "zakladatel_sobe", "neexistujici"])
+def test_neplatne_predani_se_odmitne(slozka, token, zprava, text):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B", "C"])
+
+    odmitni(c, slozka, kod, tokeny[token], zprava, text)
+
+
+def test_predani_bez_hrace_je_neplatna_akce(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+
+    odmitni(c, slozka, kod, tokeny[0], {"akce": "predat"}, "Neplatná akce.")
+
+
+def test_prevzeti_po_limitu_odpojeni(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    mistnost = c.app.state.uloziste.mistnosti[kod]
+    # čas se předá: zakladatel je bez spojení déle než limit
+    mistnost.zakladatel_bez_spojeni_od = (
+        time.time() - ODPOJENI_ZAKLADATELE - 5)
+
+    with c.websocket_connect(f"/ws/{kod}?token={tokeny[1]}") as ws:
+        stav = posledni_stav(ws)
+        assert stav["lze_prevzit"] and not stav["zakladatel"]
+        ws.send_json({"akce": "prevzit"})
+        stav = posledni_stav(ws)
+
+    assert stav["zakladatel"] and stav["zakladatel_index"] == 1
+    assert not stav["lze_prevzit"]
+    assert stav["hra"]["zaznamy"][-1] == "B převzal(a) roli zakladatele."
+    # původní zakladatel po návratu roli nemá a převzít ji hned zpátky nejde
+    odmitni(c, slozka, kod, tokeny[0], {"akce": "prevzit"},
+            "Zakladatel tu byl nedávno, roli zatím převzít nejde.")
+
+
+def test_prevzeti_pred_limitem_se_odmitne(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    mistnost = c.app.state.uloziste.mistnosti[kod]
+    mistnost.zakladatel_bez_spojeni_od = (
+        time.time() - ODPOJENI_ZAKLADATELE + 60)
+
+    with c.websocket_connect(f"/ws/{kod}?token={tokeny[1]}") as ws:
+        assert not posledni_stav(ws)["lze_prevzit"]
+    odmitni(c, slozka, kod, tokeny[1], {"akce": "prevzit"},
+            "Zakladatel tu byl nedávno, roli zatím převzít nejde.")
+
+
+def test_pripojeny_zakladatel_roli_neda(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    mistnost = c.app.state.uloziste.mistnosti[kod]
+
+    with c.websocket_connect(f"/ws/{kod}?token={tokeny[0]}") as ws:
+        posledni_stav(ws)
+        mistnost.zakladatel_bez_spojeni_od = time.time() - 10_000
+        with c.websocket_connect(f"/ws/{kod}?token={tokeny[1]}") as ws_b:
+            posledni_stav(ws)
+            assert not posledni_stav(ws_b)["lze_prevzit"]
+            ws_b.send_json({"akce": "prevzit"})
+            assert ws_b.receive_json() == {
+                "typ": "chyba",
+                "zprava": "Zakladatel tu byl nedávno, roli zatím převzít nejde."}
+    assert mistnost.zakladatel == 0
+
+
+def test_po_restartu_se_odpojeni_pocita_od_startu(slozka, monkeypatch):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    start = time.time()
+    c2 = klient(slozka)
+    mistnost = c2.app.state.uloziste.mistnosti[kod]
+
+    assert mistnost.zakladatel_bez_spojeni_od >= start
+    monkeypatch.setattr(time, "time",
+                        lambda: start + ODPOJENI_ZAKLADATELE + 30)
+    stav = proved_akci(c2, kod, tokeny[1], {"akce": "prevzit"})
+    assert stav["zakladatel"]
+
+
+def test_po_limitu_dostanou_hraci_stav_sami(slozka, monkeypatch):
+    """Tlačítko Převzít se objeví i bez další akce: server pošle nový stav."""
+    monkeypatch.setattr(modul_mistnosti, "ODPOJENI_ZAKLADATELE", 0)
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+
+    with c.websocket_connect(f"/ws/{kod}?token={tokeny[1]}") as ws:
+        posledni_stav(ws)
+        # naplánované rozeslání přijde zhruba za sekundu
+        assert posledni_stav(ws)["lze_prevzit"]
+
+
+def test_stary_soubor_bez_zakladatele_se_nacte(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    soubor = soubor_mistnosti(slozka, kod)
+    data = json.loads(soubor.read_text("utf-8"))
+    del data["zakladatel"]
+    soubor.write_text(json.dumps(data), "utf-8")
+
+    c2 = klient(slozka)
+
+    assert c2.app.state.uloziste.mistnosti[kod].zakladatel == 0
+    with c2.websocket_connect(f"/ws/{kod}?token={tokeny[0]}") as ws:
+        stav = posledni_stav(ws)
+    assert stav["zakladatel"] and stav["zakladatel_index"] == 0
+
+
 def test_jmeno_s_html_projde_do_stavu_jako_text(slozka):
     # server neescapuje, escapuje klient (tests/test_web.py)
     c = klient(slozka)
@@ -560,6 +721,8 @@ NECEKANE_TVARY = {
     "vysledek_neni_objekt": zmen(["hra", "vysledky_kola"], [5]),
     "soucty_nejsou_objekt": zmen(["hra", "vysledky_kola"], [{"soucty": []}]),
     "mene_hracu_ve_hre": smaz_pole("hra", "hraci", 1),
+    "zakladatel_mimo_hrace": zmen(["zakladatel"], 2),
+    "zakladatel_neni_cislo": zmen(["zakladatel"], "0"),
 }
 
 

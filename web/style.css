@@ -105,6 +105,9 @@ input {
 .tlacitko.hlavni { background: var(--cervena); color: #fff; border-color: #7a0700; }
 .tlacitko.hlavni:hover:not(:disabled) { background: #d61a0e; }
 .tlacitko.vedlejsi { background: transparent; }
+.tlacitko.male { padding: 3px 8px; font-size: .8em; border-width: 1px; }
+.tlacitko.prevzit { width: 100%; margin-top: 10px; }
+.tlacitko.prevzit[hidden] { display: none; }
 #domu > .radek-tlacitek .tlacitko.vedlejsi, .bocni-sloupec > .tlacitko.vedlejsi {
   background: var(--pergamen); width: 100%;
 }

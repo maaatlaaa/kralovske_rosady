@@ -71,6 +71,7 @@ sudo tailscale serve --http=8000 off
 |---|---|
 | `založena` | někdo založil novou hru |
 | `hra spuštěna` | zakladatel spustil hru |
+| `změna zakladatele` | zakladatel předal roli nebo ji po jeho odpojení někdo převzal |
 | `hra skončila` | dohrané 6. kolo, zapsáno do Sálu slávy |
 | `smazána` | z lobby odešel poslední hráč |
 | `smazána po 14 dnech beze změny` | úklid při startu serveru |

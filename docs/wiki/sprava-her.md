@@ -22,12 +22,9 @@ Smazání je nevratné. Hráčům zůstane hra v *Moje hry*, po kliknutí dostan
 - Tlačítko ✕ v *Moje hry* smaže klíč bez potvrzení. Po KR-008 ho vrátí návratový odkaz.
 
 ## Zakladatel chybí nebo ztratil zařízení
-**Po KR-019:**
-- Když zakladatel nemá spojení déle než 10 minut, kterýkoli hráč klikne *Převzít roli zakladatele*.
-- Nový zakladatel pak může původnímu vydat návratový odkaz.
-- Zakladatel, který odchází, může roli předat sám.
-
-**Do té doby:** ukončit hru na serveru (viz výše).
+- Když zakladatel nemá spojení déle než 10 minut, kterýkoli připojený hráč klikne *Převzít roli zakladatele*. Po restartu serveru se 10 minut počítá od startu.
+- Nový zakladatel pak může původnímu vydat návratový odkaz (po KR-008).
+- Zakladatel, který odchází, může roli předat sám (*Předat roli* u hráče).
 
 ## „Na serveru je moc rozehraných her, zkus to později.“
 Na serveru je nejvýš 50 místností, počítají se i opuštěná lobby a dohrané hry. Místo se uvolní samo: místnost, která se 14 dní nezměnila, se smaže, jakmile někdo zakládá novou hru. Když je potřeba místo hned, smaž nepotřebné místnosti stejným postupem jako u zaseknuté hry (zastavit, smazat soubory, spustit). Smazání dohrané hry Sál slávy nemění.
