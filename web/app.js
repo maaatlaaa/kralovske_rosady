@@ -161,6 +161,11 @@ function zapomenHru(kod) {
 
 function ukaz(obrazovka) {
   for (const id of ["domu", "lobby", "hra"]) $("#" + id).hidden = id !== obrazovka;
+  // pole s odkazem pro ostatní (KR-020) platí, jen dokud hráč lobby neopustí
+  if (obrazovka !== "lobby") {
+    $("#lobby-odkaz-blok").hidden = true;
+    $("#lobby-odkaz").value = "";
+  }
 }
 
 // -------------------------------------------------------------- smerovani
@@ -363,6 +368,8 @@ function vykresli() {
 function vykresliLobby() {
   ukaz("lobby");
   $("#lobby-kod").textContent = mistnost.kod;
+  // pole s odkazem patří jen k téhle hře; v jiné lobby se schová
+  if ($("#lobby-odkaz").value !== odkazProOstatni()) $("#lobby-odkaz-blok").hidden = true;
   $("#lobby-hraci").replaceChildren(
     ...mistnost.hraci.map((hrac, i) =>
       h("li", null,
@@ -436,20 +443,43 @@ function ukazNavrat(zprava) {
   const jmeno = mistnost && mistnost.hraci[zprava.hrac] ? mistnost.hraci[zprava.hrac].jmeno : "hráče";
   $("#navrat-text").textContent = `Pošli tenhle odkaz hráči ${jmeno}. Otevře ho na libovolném zařízení a bude hrát dál.`;
   $("#navrat-odkaz").value = `${location.origin}${zprava.odkaz}`;
+  $("#navrat-rucne").hidden = true;
   $("#navrat").showModal();
-  $("#navrat-odkaz").select();
+  oznacPole($("#navrat-odkaz"));
 }
 
-$("#navrat-odkaz").addEventListener("click", (e) => e.target.select());
+// Označí celý text pole jedním klepnutím (i na tabletu, kde samotné select() nestačí).
+function oznacPole(pole) {
+  pole.focus();
+  pole.select();
+  pole.setSelectionRange(0, pole.value.length);
+}
+
+// Zapíše odkaz do schránky. Na http:// prohlížeč schránku nedá (navigator.clipboard
+// chybí) nebo zápis odmítne, pak vrátí false a odkaz se zkopíruje ručně z pole.
+async function zkopirujDoSchranky(text) {
+  if (!navigator.clipboard || !window.isSecureContext) return false;
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+for (const id of ["#navrat-odkaz", "#lobby-odkaz"]) {
+  $(id).addEventListener("click", (e) => oznacPole(e.target));
+  $(id).addEventListener("focus", (e) => oznacPole(e.target));
+  // prohlížeč by po puštění tlačítka myši označení zrušil a nechal jen kurzor
+  $(id).addEventListener("mouseup", (e) => e.preventDefault());
+}
 $("#navrat-kopirovat").addEventListener("click", async () => {
   const pole = $("#navrat-odkaz");
-  try {
-    await navigator.clipboard.writeText(pole.value);
+  if (await zkopirujDoSchranky(pole.value)) {
     hlaska("Odkaz zkopírován – pošli ho hráči.");
-  } catch {
-    // bez schránky (http://) zůstane odkaz označený v poli ke zkopírování
-    pole.select();
-    hlaska("Odkaz je označený v poli, zkopíruj ho ručně.");
+  } else {
+    $("#navrat-rucne").hidden = false;
+    oznacPole(pole);
   }
 });
 
@@ -470,14 +500,20 @@ $("#opustit").addEventListener("click", () => {
   zapomenHru(kod);
   location.hash = "";
 });
+function odkazProOstatni() {
+  return `${location.origin}/#${mistnost.kod}`;
+}
+
 $("#kopirovat").addEventListener("click", async () => {
-  const odkaz = `${location.origin}/#${mistnost.kod}`;
-  try {
-    await navigator.clipboard.writeText(odkaz);
+  const odkaz = odkazProOstatni();
+  if (await zkopirujDoSchranky(odkaz)) {
     hlaska("Odkaz zkopírován – pošli ho ostatním.");
-  } catch {
-    hlaska(odkaz);
+    return;
   }
+  // pole zůstane, dokud hráč neodejde z lobby (žádné skrytí po 4 s jako u hlášky)
+  $("#lobby-odkaz").value = odkaz;
+  $("#lobby-odkaz-blok").hidden = false;
+  oznacPole($("#lobby-odkaz"));
 });
 
 function vykresliHru() {

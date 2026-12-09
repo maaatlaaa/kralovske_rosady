@@ -44,6 +44,11 @@
         <p>Kód hry</p>
         <div class="kod-hry" id="lobby-kod"></div>
         <button id="kopirovat" class="tlacitko vedlejsi">Zkopírovat odkaz pro ostatní</button>
+        <!-- bez schránky (http://) zůstane odkaz v poli k ručnímu zkopírování (KR-020) -->
+        <div id="lobby-odkaz-blok" hidden>
+          <p class="napoveda">Klepni do pole, odkaz se označí. Zkopíruj ho a pošli ostatním.</p>
+          <input id="lobby-odkaz" class="odkaz-pole" type="text" readonly aria-label="Odkaz pro ostatní">
+        </div>
         <h2>Hráči</h2>
         <ul id="lobby-hraci" class="seznam hraci"></ul>
         <p id="lobby-info" class="napoveda"></p>
@@ -125,6 +130,7 @@
     <h2>Návratový odkaz</h2>
     <p id="navrat-text"></p>
     <input id="navrat-odkaz" class="odkaz-pole" type="text" readonly aria-label="Návratový odkaz">
+    <p id="navrat-rucne" class="napoveda" hidden>Klepni do pole, odkaz se označí. Zkopíruj ho a pošli hráči.</p>
     <div class="radek-tlacitek">
       <button id="navrat-kopirovat" class="tlacitko hlavni">Zkopírovat odkaz</button>
     </div>
