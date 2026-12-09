@@ -3,6 +3,7 @@ import json
 import logging
 import random
 import time
+from contextlib import ExitStack, contextmanager
 from datetime import datetime
 from pathlib import Path
 
@@ -512,6 +513,197 @@ def test_prilis_dlouhe_jmeno_s_html_se_odmitne(slozka, jmeno):
 
 
 # ------------------------------------------ Sál slávy (SPECIFIKACE §2, §3.3)
+
+# ------------------------- odebrání hráče a ukončení hry (SPECIFIKACE §4.3, KR-018)
+
+ODEBRAN = {"typ": "neplatne", "zprava": "Zakladatel tě ze hry odebral."}
+UKONCENO = {"typ": "neplatne", "zprava": "Zakladatel hru ukončil."}
+NEPLATNY_TOKEN = {"typ": "neplatne",
+                  "zprava": "Do této hry nepatříš nebo už neexistuje."}
+
+
+def dalsi_mimo_stav(ws):
+    """Přeskočí rozeslané stavy a vrátí první jinou zprávu."""
+    while True:
+        zprava = ws.receive_json()
+        if zprava["typ"] != "stav":
+            return zprava
+
+
+def stav_s_poctem_hracu(ws, pocet):
+    """Čte stavy, dokud nepřijde stav s daným počtem hráčů."""
+    while True:
+        stav = posledni_stav(ws)
+        if len(stav["hraci"]) == pocet:
+            return stav
+
+
+@contextmanager
+def pripojeni(c, kod, *tokeny):
+    """Otevře spojení hráčů jedno po druhém a počká na jejich první stav.
+
+    Akce poslaná potom tak přijde až ve chvíli, kdy server zná všechna
+    spojení. Klient musí být otevřený přes `with`, aby spojení sdílela jednu
+    smyčku serveru jako ve skutečném provozu.
+    """
+    with ExitStack() as zasobnik:
+        spojeni = []
+        for token in tokeny:
+            ws = zasobnik.enter_context(
+                c.websocket_connect(f"/ws/{kod}?token={token}"))
+            posledni_stav(ws)
+            spojeni.append(ws)
+        yield spojeni
+
+
+def spojeni_je_zavrene(ws):
+    with pytest.raises(WebSocketDisconnect):
+        ws.receive_json()
+    return True
+
+
+def test_odebrani_hrace_v_lobby(slozka):
+    # `with`: všechna spojení na jedné smyčce serveru (viz `pripojeni`)
+    with klient(slozka) as c:
+        kod, tokeny = zaloz_hru(c, ["A", "B", "C"])
+
+        with pripojeni(c, kod, tokeny[1], tokeny[2], tokeny[0]) as (ws_b, ws_c,
+                                                                   ws_a):
+            ws_a.send_json({"akce": "odebrat", "hrac": 1})
+
+            assert dalsi_mimo_stav(ws_b) == ODEBRAN
+            assert spojeni_je_zavrene(ws_b)
+            stav_a = posledni_stav(ws_a)
+            stav_c = stav_s_poctem_hracu(ws_c, 2)
+
+        assert [h["jmeno"] for h in stav_a["hraci"]] == ["A", "C"]
+        assert stav_a["zakladatel"] and stav_a["hra"] is None
+        assert stav_c["ja"] == 1 and not stav_c["zakladatel"]
+        ulozeno = json.loads(soubor_mistnosti(slozka, kod).read_text("utf-8"))
+        assert [h["jmeno"] for h in ulozeno["hraci"]] == ["A", "C"]
+        # odebraný se se starým tokenem nevrátí
+        with c.websocket_connect(f"/ws/{kod}?token={tokeny[1]}") as ws:
+            assert ws.receive_json() == NEPLATNY_TOKEN
+
+
+def test_odebrani_zavre_vsechna_spojeni_hrace(slozka):
+    # `with`: všechna spojení na jedné smyčce serveru (viz `pripojeni`)
+    with klient(slozka) as c:
+        kod, tokeny = zaloz_hru(c, ["A", "B"])
+
+        with pripojeni(c, kod, tokeny[1], tokeny[1]) as (telefon, pocitac):
+            stav = proved_akci(c, kod, tokeny[0],
+                               {"akce": "odebrat", "hrac": 1, "jmeno": "B"})
+            for ws in (telefon, pocitac):
+                assert dalsi_mimo_stav(ws) == ODEBRAN
+                assert spojeni_je_zavrene(ws)
+
+        assert [h["jmeno"] for h in stav["hraci"]] == ["A"]
+
+
+@pytest.mark.parametrize("token, zprava, text", [
+    (1, {"akce": "odebrat", "hrac": 2}, "Hráče může odebrat jen zakladatel."),
+    (1, {"akce": "odebrat", "hrac": 0}, "Hráče může odebrat jen zakladatel."),
+    (0, {"akce": "odebrat", "hrac": 0},
+     "Sebe neodebereš, na to je tlačítko Opustit."),
+    (0, {"akce": "odebrat", "hrac": 5}, "Takový hráč ve hře není."),
+    (0, {"akce": "odebrat"}, "Neplatná akce."),
+    (0, {"akce": "odebrat", "hrac": 1, "jmeno": "C"},
+     "Seznam hráčů se mezitím změnil, zkus to znovu."),
+    (0, {"akce": "odebrat", "hrac": 1, "jmeno": 1}, "Neplatná akce."),
+], ids=["nezakladatel", "nezakladatel_zakladatele", "sebe", "neexistujici",
+        "bez_hrace", "jine_jmeno", "jmeno_neni_text"])
+def test_neplatne_odebrani_se_odmitne(slozka, token, zprava, text):
+    c = klient(slozka)
+    kod, tokeny = zaloz_hru(c, ["A", "B", "C"])
+
+    odmitni(c, slozka, kod, tokeny[token], zprava, text)
+
+
+def test_odebrani_ve_hre_se_odmitne(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B", "C"])
+
+    odmitni(c, slozka, kod, tokeny[0], {"akce": "odebrat", "hrac": 1},
+            "Z rozehrané hry nejde nikoho odebrat.")
+
+
+def test_ukonceni_rozehrane_hry(slozka):
+    # `with`: všechna spojení na jedné smyčce serveru (viz `pripojeni`)
+    with klient(slozka) as c:
+        sal = slozka / "data" / "sal_slavy.json"
+        sal.write_text(json.dumps([PLATNY_ZAZNAM]), "utf-8")
+        sal_pred = sal.read_bytes()
+        kod, tokeny, _ = spustena_hra(c, ["A", "B", "C"])
+        proved_akci(c, kod, tokeny[0], {"akce": "vyloz", "karta": 0, "sloupec": 0})
+
+        # C není připojený, A a B ano
+        with pripojeni(c, kod, tokeny[1], tokeny[0]) as (ws_b, ws_a):
+            ws_a.send_json({"akce": "ukoncit"})
+
+            assert dalsi_mimo_stav(ws_a) == UKONCENO
+            assert dalsi_mimo_stav(ws_b) == UKONCENO
+            assert spojeni_je_zavrene(ws_a) and spojeni_je_zavrene(ws_b)
+
+        assert kod not in c.app.state.uloziste.mistnosti
+        assert not soubor_mistnosti(slozka, kod).exists()
+        assert sal.read_bytes() == sal_pred
+        assert c.get("/api/sal-slavy").json() == [PLATNY_ZAZNAM]
+        # kdo nebyl připojený, dozví se to při dalším připojení
+        with c.websocket_connect(f"/ws/{kod}?token={tokeny[2]}") as ws:
+            assert ws.receive_json() == NEPLATNY_TOKEN
+        # ani po restartu serveru se hra neobjeví
+        assert kod not in klient(slozka).app.state.uloziste.mistnosti
+
+
+def test_ukonceni_v_lobby(slozka):
+    c = klient(slozka)
+    kod, tokeny = zaloz_hru(c, ["A", "B"])
+
+    assert posli(c, kod, tokeny[0], {"akce": "ukoncit"}) == UKONCENO
+
+    assert not soubor_mistnosti(slozka, kod).exists()
+    assert c.get("/api/sal-slavy").json() == []
+    assert c.post(f"/api/mistnosti/{kod}/pripojit",
+                  json={"jmeno": "D"}).status_code == 404
+
+
+def test_ukonceni_dohrane_hry_nezapise_nic_navic(slozka):
+    c = klient(slozka)
+    kod, tokeny = pred_poslednim_tahem(c, ["A", "B"])
+    dohraj_pres_websocket(c, kod, tokeny)
+    zaznamy = c.get("/api/sal-slavy").json()
+    assert len(zaznamy) == 1
+
+    assert posli(c, kod, tokeny[0], {"akce": "ukoncit"}) == UKONCENO
+
+    assert not soubor_mistnosti(slozka, kod).exists()
+    assert c.get("/api/sal-slavy").json() == zaznamy
+
+
+@pytest.mark.parametrize("ve_hre", [False, True], ids=["lobby", "hra"])
+def test_ukonceni_od_nezakladatele_se_odmitne(slozka, ve_hre):
+    c = klient(slozka)
+    if ve_hre:
+        kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    else:
+        kod, tokeny = zaloz_hru(c, ["A", "B"])
+
+    odmitni(c, slozka, kod, tokeny[1], {"akce": "ukoncit"},
+            "Hru může ukončit jen zakladatel.")
+    assert soubor_mistnosti(slozka, kod).exists()
+
+
+def test_po_predani_ukonci_hru_novy_zakladatel(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    proved_akci(c, kod, tokeny[0], {"akce": "predat", "hrac": 1})
+
+    odmitni(c, slozka, kod, tokeny[0], {"akce": "ukoncit"},
+            "Hru může ukončit jen zakladatel.")
+    assert posli(c, kod, tokeny[1], {"akce": "ukoncit"}) == UKONCENO
+    assert not soubor_mistnosti(slozka, kod).exists()
+
 
 # seed, při kterém se konečné pořadí liší od pořadí v lobby
 SEED_PARTIE = 1

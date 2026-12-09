@@ -41,7 +41,7 @@ docker compose up -d --build
 
 1. Jeden hráč zadá jméno a klikne na **Založit novou hru**. Dostane čtyřpísmenný kód.
 2. Ostatním pošle odkaz (tlačítko *Zkopírovat odkaz pro ostatní*) nebo kód. Ti zadají jméno a připojí se.
-3. Zakladatel spustí hru (2–6 hráčů).
+3. Zakladatel spustí hru (2–6 hráčů). Do té doby může hráče odebrat křížkem ✕ u jména a kdykoli, i během hry, může hru ukončit tlačítkem *Ukončit hru* (do Sálu slávy se pak nic nezapíše).
 4. Kdo je na tahu, klepne na kartu v ruce a pak na sloupec.
 5. Po každém kole se zobrazí výsledky a hráči kliknou na *Pokračovat*. Zakladatel může pokračovat za všechny (když třeba babička odběhla od stolu).
 

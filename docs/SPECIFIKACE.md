@@ -17,7 +17,7 @@ Hodnoty označené „návrh“ navrhla session. Změna je rozhodnutí Matouše.
 | Role | Kdo | Co smí |
 |---|---|---|
 | **Hráč** | kdo má platný token místnosti | vidět svou ruku a veřejný stav hry [kód] [test `test_pohled_skryva_cizi_karty`]; táhnout, jen když je na tahu [test `test_hrac_mimo_tah_nevylozi`]; rozhodnout jen svůj Převlek nebo Zrádce [test `test_cizi_volbu_nikdo_jiny_nerozhodne`]; potvrdit výsledky kola za sebe [kód]; opustit lobby [kód] [test `test_opusteni_lobby`]; převzít roli zakladatele, když je zakladatel odpojený déle než 10 minut [test `test_prevzeti_po_limitu_odpojeni`, `test_prevzeti_pred_limitem_se_odmitne`] |
-| **Zakladatel** | hráč s indexem v poli `zakladatel` místnosti (§3.1): na začátku ten, kdo místnost založil, pak komu roli předal nebo kdo ji převzal | vše jako hráč a navíc: spustit hru [test `test_lobby_a_start`, `test_start_od_nezakladatele_se_odmitne`]; pokračovat po kole za všechny [test `test_pokracovat_za_vsechny_od_nezakladatele_se_odmitne`]; odebrat hráče v lobby [KR-018]; ukončit hru v jakékoli fázi [KR-018]; předat roli jinému hráči [test `test_predani_role_ve_hre`, `test_neplatne_predani_se_odmitne`]; vydat návratový odkaz odpojenému hráči [KR-008] |
+| **Zakladatel** | hráč s indexem v poli `zakladatel` místnosti (§3.1): na začátku ten, kdo místnost založil, pak komu roli předal nebo kdo ji převzal | vše jako hráč a navíc: spustit hru [test `test_lobby_a_start`, `test_start_od_nezakladatele_se_odmitne`]; pokračovat po kole za všechny [test `test_pokracovat_za_vsechny_od_nezakladatele_se_odmitne`]; odebrat hráče v lobby [test `test_odebrani_hrace_v_lobby`, `test_neplatne_odebrani_se_odmitne`]; ukončit hru v jakékoli fázi [test `test_ukonceni_rozehrane_hry`, `test_ukonceni_od_nezakladatele_se_odmitne`]; předat roli jinému hráči [test `test_predani_role_ve_hre`, `test_neplatne_predani_se_odmitne`]; vydat návratový odkaz odpojenému hráči [KR-008] |
 | **Správce** | Matouš na serveru | nasazení, úprava a mazání souborů v `data/` podle [wiki](wiki/README.md). V aplikaci žádnou roli nemá. |
 
 - Zakladatel nemůže táhnout za jiné, vidět cizí ruku ani rozhodovat cizí Převlek a Zrádce.
@@ -62,8 +62,8 @@ Každý scénář: kdo, co udělá, co uvidí, co se uloží.
     - Zakladatel u odpojeného hráče klikne **Vydat návratový odkaz** a pošle ho hráči.
     - Hráč odkaz otevře na libovolném zařízení a pokračuje se stejnou rukou, pořadím i body.
     - Starý token přestane platit a všichni v záznamu hry vidí, že zakladatel odkaz vydal.
-11. **Odebrání hráče v lobby** [KR-018]. Zakladatel u hráče klikne ✕ a potvrdí. Odebranému se zavře spojení s hláškou a prohlížeč hru zapomene. Ostatní vidí nový seznam.
-12. **Ukončení hry** [KR-018].
+11. **Odebrání hráče v lobby** [kód `Mistnost.odebrat`]. Zakladatel u hráče klikne ✕ a potvrdí. Odebranému se zavře spojení s hláškou a prohlížeč hru zapomene. Ostatní vidí nový seznam.
+12. **Ukončení hry** [kód `Mistnost.ukoncit`, `proved`].
     - Zakladatel klikne **Ukončit hru** a potvrdí v dialogu.
     - Místnost se smaže a do Sálu slávy se nic nezapíše.
     - Všichni připojení dostanou hlášku „Zakladatel hru ukončil.“ a vrátí se na úvod.
@@ -87,7 +87,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 | D2 | Partie do konce a Sál slávy | funguje; místní čas v Sálu slávy zatím hlídá jen test, v sestaveném obrazu neověřen [KR-025] |
 | D3 | Výpadek a restart | funguje |
 | D4 | Návrat z jiného zařízení | chybí [KR-008] |
-| D5 | Zakladatel odebere hráče a ukončí hru | chybí [KR-018] |
+| D5 | Zakladatel odebere hráče a ukončí hru | akce hotové (KR-018), E2E test chybí [KR-029] |
 | D6 | Předání a převzetí role zakladatele | akce hotové (KR-019), E2E test chybí [KR-029] |
 
 1. **D1 Založení a pozvání** (zakladatel a 1–3 hráči, každý na svém zařízení).
@@ -110,7 +110,7 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
    - Hráč zavře hru na tabletu. Zakladatel u něj (odpojený) klikne **Vydat návratový odkaz** a odkaz mu pošle.
    - Hráč odkaz otevře na PC.
    - **Na konci:** hráč na PC pokračuje se stejnou rukou, pořadím i body. V průběhu hry všichni vidí „Zakladatel vydal návratový odkaz pro …“. Tablet po otevření hlásí, že do hry už nepatří, a hru zapomene. Druhé otevření stejného odkazu nefunguje.
-5. **D5 Zakladatel odebere hráče a ukončí hru** [KR-018].
+5. **D5 Zakladatel odebere hráče a ukončí hru**.
    - V lobby zakladatel klikne ✕ u hráče a potvrdí. Odebraný uvidí „Zakladatel tě ze hry odebral.“ a je na úvodu, ostatní vidí nový seznam.
    - V rozehrané hře zakladatel klikne **Ukončit hru** a potvrdí.
    - **Na konci:** všichni uvidí „Zakladatel hru ukončil.“ a vrátí se na úvod. Hra zmizí z *Moje hry* a v Sálu slávy nic nepřibude.
@@ -214,7 +214,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 |---|---|---|
 | `stav` | `stav`: pohled 4.4 pro adresáta | po připojení, odpojení a každé úspěšné akci, všem připojeným |
 | `chyba` | `zprava`: text pro hráče | jen odesílateli neplatné akce; spojení zůstává [test `test_neplatna_zprava_neshodi_spojeni`] |
-| `neplatne` | `zprava` | token neplatí nebo je místnost smazaná; [KR-018] odebrání, ukončení hry; [KR-008] starý token po návratu |
+| `neplatne` | `zprava` | token neplatí nebo je místnost smazaná; odebranému hráči „Zakladatel tě ze hry odebral.“; všem připojeným po ukončení hry „Zakladatel hru ukončil.“; [KR-008] starý token po návratu. Spojení se pak zavře. |
 | `navrat` | [KR-008] `hrac`, `odkaz` | jen zakladateli po vydání odkazu |
 
 **Zprávy klienta:** JSON objekt s polem `akce`. Jiný tvar, nevalidní JSON nebo zpráva delší než 4096 bajtů (§6 Limity) vrátí `chyba` „Neplatná akce.“.
@@ -227,8 +227,8 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
 | `prevlek` | `karta` (index) nebo `null` | vlastník otočeného Převleku, fáze `volba` |
 | `zradce` | `sloupec` (jiný než vlastní) nebo `null` | vlastník otočeného Zrádce, fáze `volba` |
 | `pokracovat` | `za_vsechny` (bool) | kdokoli za sebe ve fázi `vyhodnoceni`; `za_vsechny` jen zakladatel |
-| `odebrat` | `hrac` (index) | [KR-018] zakladatel, jen lobby, ne sám sebe |
-| `ukoncit` | – | [KR-018] zakladatel, kdykoli |
+| `odebrat` | `hrac` (index), nepovinně `jmeno` (text) | zakladatel, jen lobby, ne sám sebe; zavře všechna spojení odebraného, ostatním nový stav. Když `jmeno` nesedí na hráče s indexem `hrac` (seznam se mezitím posunul), akce se odmítne a nikdo se neodebere; web jméno posílá vždy |
+| `ukoncit` | – | zakladatel, v jakékoli fázi; místnost i její soubor se smažou, do Sálu slávy se nic nezapíše |
 | `predat` | `hrac` (index) | zakladatel, jiný hráč místnosti, v lobby i ve hře |
 | `prevzit` | – | kdokoli, když zakladatel nemá spojení déle než 10 minut (`ODPOJENI_ZAKLADATELE`) |
 | `vydat_navrat` | `hrac` (index) | [KR-008] zakladatel, pro jiného hráče, který právě není připojený, jen rozehraná hra |
@@ -260,7 +260,7 @@ Chyby vrací `{"detail": "<text pro hráče>"}`. Chyba validace těla (FastAPI 4
   - roli zakladatele jde převzít po 10 minutách bez jeho spojení (`ODPOJENI_ZAKLADATELE = 600` s),
   - nejvýš 50 místností najednou, zpráva WebSocketu nejvýš 4096 bajtů,
   - jméno má 1–20 znaků.
-- **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Odmítnutí tahu mimo pořadí, cizí volby, `start`, `za_vsechny` a `predat` od nezakladatele a `prevzit` před limitem hlídá `tests/test_server.py` [test].
+- **Autorizace** (BEZPECNOST §5): server pro každou zprávu znovu najde hráče podle tokenu. Oprávnění kontroluje server, ne skrytím tlačítka. Kdo smí kterou akci, říká tabulka 4.3. Odmítnutí tahu mimo pořadí, cizí volby, `start`, `za_vsechny`, `predat`, `odebrat` a `ukoncit` od nezakladatele a `prevzit` před limitem hlídá `tests/test_server.py` [test].
 - **Escapování** (BEZPECNOST §1): jména hráčů a záznamy se ve webu vkládají jen jako text (`h()`, `textContent`). `innerHTML` se smí použít jen pro konstanty z kódu (dnes `KORUNA`) [test `tests/test_web.py`]. Seznam povolených použití v testu smí jen klesat. Server jména neescapuje a posílá je jako text [test `test_jmeno_s_html_projde_do_stavu_jako_text`]. Odchylka od zadání KR-017 (rozhodl vedoucí 2026-11-29): ukázková jména `<script>alert(1)</script>` (25 znaků) a `"><img src=x onerror=1>` (23 znaků) do stavu projít nemůžou, protože jméno má nejvýš 20 znaků (§4.2). Průchod beze změny se proto testuje na zkrácených variantách `<script>a()</script>` a `"><img onerror=1>` (lobby, hra, záznamy, soubor místnosti) a u obou původních jmen se testuje odmítnutí s 422 [test `test_prilis_dlouhe_jmeno_s_html_se_odmitne`].
 
 ## 6. Nefunkční požadavky

@@ -108,6 +108,9 @@ input {
 .tlacitko.male { padding: 3px 8px; font-size: .8em; border-width: 1px; }
 .tlacitko.prevzit { width: 100%; margin-top: 10px; }
 .tlacitko.prevzit[hidden] { display: none; }
+.tlacitko.ukoncit { width: 100%; margin-top: 10px; color: var(--cervena); border-color: var(--cervena); }
+.tlacitko.ukoncit[hidden] { display: none; }
+.tlacitko.odebrat { color: var(--cervena); border-color: var(--cervena); }
 #domu > .radek-tlacitek .tlacitko.vedlejsi, .bocni-sloupec > .tlacitko.vedlejsi {
   background: var(--pergamen); width: 100%;
 }

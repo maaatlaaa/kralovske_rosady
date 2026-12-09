@@ -3,9 +3,9 @@
 Co dělat, když se hra zasekne nebo se někdo nemůže vrátit. Po dokončení úkolů M1 se většina řeší v aplikaci. Do té doby pomůže jen zásah na serveru.
 
 ## Zaseknutá hra (hráč chybí a nevrátí se)
-**Po KR-018:** zakladatel klikne *Ukončit hru* a potvrdí. Hra se smaže a do Sálu slávy se nezapíše.
+Zakladatel klikne *Ukončit hru* (v lobby i ve hře) a potvrdí. Hra se smaže a do Sálu slávy se nezapíše. Hráče, který se do lobby připojil, ale hrát nebude, zakladatel odebere křížkem ✕ u jeho jména. Když zakladatel chybí, roli nejdřív převezme jiný hráč (po 10 minutách bez spojení zakladatele).
 
-**Do té doby (na serveru):** příkazy spouštěj jako `matous`, jemu soubory v `data/` patří (kontejner běží pod UID 1000). Když patří rootovi, založil je starší kontejner, viz [Data po starším kontejneru](nasazeni.md#data-po-starším-kontejneru).
+**Bez zakladatele v aplikaci (na serveru):** příkazy spouštěj jako `matous`, jemu soubory v `data/` patří (kontejner běží pod UID 1000). Když patří rootovi, založil je starší kontejner, viz [Data po starším kontejneru](nasazeni.md#data-po-starším-kontejneru).
 ```bash
 cd /srv/projects/kralovske_rosady
 docker compose stop                         # server drží stav v paměti, soubor smaž jen při zastaveném
