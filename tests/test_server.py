@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import logging
 import random
@@ -705,6 +706,269 @@ def test_po_predani_ukonci_hru_novy_zakladatel(slozka):
     assert not soubor_mistnosti(slozka, kod).exists()
 
 
+# --------------------------------------- návratový odkaz (SPECIFIKACE §4.5, KR-008)
+
+ODKAZ_NEPLATI = "Odkaz neplatí. Požádej zakladatele o nový."
+JINDE = {"typ": "neplatne",
+         "zprava": "Do hry ses vrátil(a) z jiného zařízení, tady už nehraješ."}
+
+
+def vydej_navrat(c, kod, token, hrac):
+    """Zakladatel vydá návratový odkaz; vrátí klíč z odkazu a stav po akci."""
+    with c.websocket_connect(f"/ws/{kod}?token={token}") as ws:
+        posledni_stav(ws)
+        ws.send_json({"akce": "vydat_navrat", "hrac": hrac})
+        zprava = ws.receive_json()
+        stav = posledni_stav(ws)
+    assert zprava["typ"] == "navrat" and zprava["hrac"] == hrac, zprava
+    predpona = f"/#{kod}/"
+    assert zprava["odkaz"].startswith(predpona)
+    return zprava["odkaz"].removeprefix(predpona), stav
+
+
+def uplatni(c, kod, klic):
+    return c.post(f"/api/mistnosti/{kod}/navrat", json={"klic": klic})
+
+
+def test_platny_navrat(slozka):
+    c = klient(slozka)
+    kod, tokeny, hra = spustena_hra(c, ["A", "B", "C"])
+    proved_akci(c, kod, tokeny[0], {"akce": "vyloz", "karta": 0, "sloupec": 0})
+    pred = copy.deepcopy(hra.do_slovniku())
+
+    klic, stav_a = vydej_navrat(c, kod, tokeny[0], 1)
+    odpoved = uplatni(c, kod, klic)
+
+    assert odpoved.status_code == 200
+    data = odpoved.json()
+    assert data["kod"] == kod and data["jmeno"] == "B"
+    assert data["token"] not in tokeny
+    assert stav_a["hra"]["zaznamy"][-1] == \
+        "Zakladatel vydal návratový odkaz pro B."
+    with c.websocket_connect(f"/ws/{kod}?token={data['token']}") as ws:
+        stav = posledni_stav(ws)
+    # stejná ruka, pořadí i body; hra se návratem nezměnila
+    assert stav["ja"] == 1 and stav["hra"]["ja"] == 1
+    assert stav["hra"]["ruka"] == pred["hraci"][1]["ruka"]
+    po = hra.do_slovniku()
+    assert po.pop("zaznamy")[:-1] == pred.pop("zaznamy")
+    assert po == pred
+    assert stav["hra"]["hraci"][1]["skore"] == hra.skore(1)
+    # záznam o vydání vidí i ostatní hráči
+    with c.websocket_connect(f"/ws/{kod}?token={tokeny[2]}") as ws:
+        assert "Zakladatel vydal návratový odkaz pro B." in \
+            posledni_stav(ws)["hra"]["zaznamy"]
+    # nový token platí i po restartu serveru
+    c2 = klient(slozka)
+    with c2.websocket_connect(f"/ws/{kod}?token={data['token']}") as ws:
+        assert posledni_stav(ws)["ja"] == 1
+
+
+def test_stary_token_po_navratu_neprojde(slozka):
+    with klient(slozka) as c:
+        kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+        klic, _ = vydej_navrat(c, kod, tokeny[0], 1)
+        # tablet se mezitím znovu připojil starým tokenem
+        with pripojeni(c, kod, tokeny[1]) as (tablet,):
+            data = uplatni(c, kod, klic).json()
+            assert dalsi_mimo_stav(tablet) == JINDE
+            assert spojeni_je_zavrene(tablet)
+
+        with c.websocket_connect(f"/ws/{kod}?token={tokeny[1]}") as ws:
+            assert ws.receive_json() == NEPLATNY_TOKEN
+        assert c.app.state.uloziste.mistnosti[kod].hrac_podle_tokenu(
+            data["token"]) == 1
+
+
+def test_pouzity_klic_neprojde_podruhe(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    klic, _ = vydej_navrat(c, kod, tokeny[0], 1)
+
+    assert uplatni(c, kod, klic).status_code == 200
+    odpoved = uplatni(c, kod, klic)
+
+    assert odpoved.status_code == 404
+    assert odpoved.json() == {"detail": ODKAZ_NEPLATI}
+
+
+def test_prosly_klic_neprojde(slozka, monkeypatch):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    klic, _ = vydej_navrat(c, kod, tokeny[0], 1)
+    ted = time.time()
+    # čas se předá: odkaz je o chvilku starší než 24 h
+    monkeypatch.setattr(time, "time",
+                        lambda: ted + modul_mistnosti.PLATNOST_NAVRATU + 1)
+
+    odpoved = uplatni(c, kod, klic)
+
+    assert odpoved.status_code == 404
+    assert odpoved.json() == {"detail": ODKAZ_NEPLATI}
+    mistnost = c.app.state.uloziste.mistnosti[kod]
+    assert mistnost.hrac_podle_tokenu(tokeny[1]) == 1
+
+
+def test_klic_plati_skoro_24_hodin(slozka, monkeypatch):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    klic, _ = vydej_navrat(c, kod, tokeny[0], 1)
+    ted = time.time()
+    monkeypatch.setattr(time, "time",
+                        lambda: ted + modul_mistnosti.PLATNOST_NAVRATU - 60)
+
+    assert uplatni(c, kod, klic).status_code == 200
+
+
+def test_nove_vydani_zrusi_predchozi_odkaz(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    stary, _ = vydej_navrat(c, kod, tokeny[0], 1)
+    novy, _ = vydej_navrat(c, kod, tokeny[0], 1)
+
+    assert uplatni(c, kod, stary).status_code == 404
+    assert uplatni(c, kod, novy).status_code == 200
+
+
+@pytest.mark.parametrize("kod, klic", [
+    (None, "spatny-klic"),
+    (None, "č"),
+    ("ZZZZ", None),
+], ids=["cizi_klic", "diakritika", "jina_mistnost"])
+def test_neplatny_klic_neprojde(slozka, kod, klic):
+    c = klient(slozka)
+    kod_hry, tokeny, _ = spustena_hra(c, ["A", "B"])
+    platny, _ = vydej_navrat(c, kod_hry, tokeny[0], 1)
+    pred = snimek_mistnosti(c, slozka, kod_hry)
+
+    odpoved = uplatni(c, kod or kod_hry, klic or platny)
+
+    assert odpoved.status_code == 404
+    assert odpoved.json() == {"detail": ODKAZ_NEPLATI}
+    assert snimek_mistnosti(c, slozka, kod_hry) == pred
+
+
+def test_klic_z_jine_mistnosti_neprojde(slozka):
+    c = klient(slozka)
+    kod_1, tokeny_1, _ = spustena_hra(c, ["A", "B"])
+    kod_2, _, _ = spustena_hra(c, ["C", "D"])
+    klic, _ = vydej_navrat(c, kod_1, tokeny_1[0], 1)
+
+    assert uplatni(c, kod_2, klic).status_code == 404
+    assert uplatni(c, kod_1, klic).status_code == 200
+
+
+@pytest.mark.parametrize("token, zprava, text", [
+    (1, {"akce": "vydat_navrat", "hrac": 2},
+     "Návratový odkaz může vydat jen zakladatel."),
+    (0, {"akce": "vydat_navrat", "hrac": 0}, "Sám sobě odkaz nevydáš."),
+    (0, {"akce": "vydat_navrat", "hrac": 7}, "Takový hráč ve hře není."),
+    (0, {"akce": "vydat_navrat"}, "Neplatná akce."),
+], ids=["nezakladatel", "sobe", "neexistujici", "bez_hrace"])
+def test_neplatne_vydani_navratu_se_odmitne(slozka, token, zprava, text):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B", "C"])
+
+    odmitni(c, slozka, kod, tokeny[token], zprava, text)
+
+
+def test_pripojenemu_hraci_se_odkaz_nevyda(slozka):
+    with klient(slozka) as c:
+        kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+        pred = snimek_mistnosti(c, slozka, kod)
+        with pripojeni(c, kod, tokeny[1], tokeny[0]) as (_, ws_a):
+            ws_a.send_json({"akce": "vydat_navrat", "hrac": 1})
+            assert dalsi_mimo_stav(ws_a) == {
+                "typ": "chyba", "zprava": "B je připojený(á), odkaz nepotřebuje."}
+        assert snimek_mistnosti(c, slozka, kod) == pred
+
+
+def test_v_lobby_se_odkaz_nevyda(slozka):
+    c = klient(slozka)
+    kod, tokeny = zaloz_hru(c, ["A", "B"])
+
+    odmitni(c, slozka, kod, tokeny[0], {"akce": "vydat_navrat", "hrac": 1},
+            "Návratový odkaz jde vydat až v rozehrané hře.")
+
+
+def test_odkaz_dostane_jen_zakladatel(slozka):
+    with klient(slozka) as c:
+        kod, tokeny, _ = spustena_hra(c, ["A", "B", "C"])
+        with pripojeni(c, kod, tokeny[2], tokeny[0]) as (ws_c, ws_a):
+            ws_a.send_json({"akce": "vydat_navrat", "hrac": 1})
+            assert ws_a.receive_json()["typ"] == "navrat"
+            posledni_stav(ws_a)
+            # C dostává jen stavy (po připojení A a se záznamem), žádný odkaz
+            while True:
+                zaznamy = posledni_stav(ws_c)["hra"]["zaznamy"]
+                if zaznamy[-1] == "Zakladatel vydal návratový odkaz pro B.":
+                    break
+            ws_c.send_json({"akce": "vyloz", "karta": 0, "sloupec": 0})
+            assert ws_c.receive_json()["typ"] == "chyba"
+
+
+def test_po_predani_vyda_odkaz_novy_zakladatel(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B", "C"])
+    proved_akci(c, kod, tokeny[0], {"akce": "predat", "hrac": 2})
+
+    odmitni(c, slozka, kod, tokeny[0], {"akce": "vydat_navrat", "hrac": 1},
+            "Návratový odkaz může vydat jen zakladatel.")
+    klic, _ = vydej_navrat(c, kod, tokeny[2], 0)
+    data = uplatni(c, kod, klic).json()
+    with c.websocket_connect(f"/ws/{kod}?token={data['token']}") as ws:
+        stav = posledni_stav(ws)
+    assert stav["ja"] == 0 and not stav["zakladatel"]
+
+
+def test_klic_neni_v_logu_ani_v_souboru(slozka, caplog):
+    caplog.set_level(logging.DEBUG)
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    klic, _ = vydej_navrat(c, kod, tokeny[0], 1)
+
+    soubor = soubor_mistnosti(slozka, kod).read_text("utf-8")
+    assert klic not in soubor
+    ulozeno = json.loads(soubor)["navraty"]
+    assert list(ulozeno) == ["1"]
+    assert ulozeno["1"]["hash"] == hashlib.sha256(klic.encode()).hexdigest()
+    assert ulozeno["1"]["plati_do"] > time.time() + 23 * 3600
+
+    data = uplatni(c, kod, klic).json()
+
+    soubor = soubor_mistnosti(slozka, kod).read_text("utf-8")
+    assert klic not in soubor and json.loads(soubor)["navraty"] == {}
+    assert klic not in caplog.text and data["token"] not in caplog.text
+    assert [z.getMessage() for z in caplog.records if z.name == "rosady"][-2:] \
+        == [f"místnost {kod}: vydán návratový odkaz",
+            f"místnost {kod}: hráč se vrátil návratovým odkazem"]
+
+
+def test_odkaz_plati_i_po_restartu(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    klic, _ = vydej_navrat(c, kod, tokeny[0], 1)
+
+    c2 = klient(slozka)
+
+    assert uplatni(c2, kod, klic).status_code == 200
+
+
+def test_stary_soubor_bez_navratu_se_nacte(slozka):
+    c = klient(slozka)
+    kod, tokeny, _ = spustena_hra(c, ["A", "B"])
+    soubor = soubor_mistnosti(slozka, kod)
+    data = json.loads(soubor.read_text("utf-8"))
+    del data["navraty"]
+    soubor.write_text(json.dumps(data), "utf-8")
+
+    c2 = klient(slozka)
+
+    assert c2.app.state.uloziste.mistnosti[kod].navraty == {}
+    klic, _ = vydej_navrat(c2, kod, tokeny[0], 1)
+    assert uplatni(c2, kod, klic).status_code == 200
+
+
 # seed, při kterém se konečné pořadí liší od pořadí v lobby
 SEED_PARTIE = 1
 JMENA_PARTIE = ["Alfa", "Beta", "Gama", "Delta"]
@@ -915,6 +1179,12 @@ NECEKANE_TVARY = {
     "mene_hracu_ve_hre": smaz_pole("hra", "hraci", 1),
     "zakladatel_mimo_hrace": zmen(["zakladatel"], 2),
     "zakladatel_neni_cislo": zmen(["zakladatel"], "0"),
+    "navraty_nejsou_objekt": zmen(["navraty"], []),
+    "navrat_mimo_hrace": zmen(["navraty"], {"5": {"hash": "a",
+                                                  "plati_do": 1}}),
+    "navrat_bez_hashe": zmen(["navraty"], {"1": {"plati_do": 1}}),
+    "navrat_platnost_neni_cislo": zmen(["navraty"], {"1": {"hash": "a",
+                                                           "plati_do": "x"}}),
 }
 
 

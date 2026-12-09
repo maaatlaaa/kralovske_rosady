@@ -24,7 +24,7 @@ docker compose up -d --build
 
 ## Logy
 
-`docker logs kralovske-rosady` ukáže události místností (založení, start, konec hry, smazání, chyby načtení) s časem, úrovní a kódem místnosti a k tomu provozní hlášky serveru (start, `connection open` a podobně). Jména hráčů, tokeny ani IP adresy v něm nejsou.
+`docker logs kralovske-rosady` ukáže události místností (založení, start, konec hry, smazání, chyby načtení, vydání a uplatnění návratového odkazu) s časem, úrovní a kódem místnosti a k tomu provozní hlášky serveru (start, `connection open` a podobně). Jména hráčů, tokeny, návratové klíče ani IP adresy v něm nejsou.
 
 - Přístupový log uvicornu vypíná `--no-access-log` v `Dockerfile`.
 - Řádky o navázání WebSocketu (`IP - "WebSocket /ws/KOD?token=…"`) tento přepínač nevypne. Zahazuje je aplikace sama (`rosady/logy.py`).

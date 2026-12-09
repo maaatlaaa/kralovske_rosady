@@ -472,6 +472,65 @@ def test_neplatny_zakladatel_v_datech_se_odmitne(hodnota):
 
 # ------------------------------------------------------------- čas a hranice
 
+# --------------------------------------------------- návratový odkaz (KR-008)
+
+def rozehrana(*jmena):
+    mistnost, tokeny = mistnost_s_hraci(*jmena)
+    mistnost.start(0)
+    return mistnost, tokeny
+
+
+def test_navrat_vymeni_token_a_klic_plati_jednou():
+    mistnost, tokeny = rozehrana("A", "B")
+    stare_spojeni = {object()}
+    klic = mistnost.vydat_navrat(0, 1, CAS)
+    mistnost.spojeni[tokeny[1]] = stare_spojeni
+
+    hrac, token, zavrit = mistnost.uplatnit_navrat(klic, CAS + 10)
+
+    assert hrac == 1 and token != tokeny[1]
+    assert zavrit is stare_spojeni and tokeny[1] not in mistnost.spojeni
+    assert mistnost.hrac_podle_tokenu(token) == 1
+    assert mistnost.hrac_podle_tokenu(tokeny[1]) is None
+    assert mistnost.navraty == {}
+    with pytest.raises(ChybaHry):
+        mistnost.uplatnit_navrat(klic, CAS + 20)
+
+
+def test_navrat_plati_24_hodin():
+    mistnost, _ = rozehrana("A", "B")
+    klic = mistnost.vydat_navrat(0, 1, CAS)
+
+    with pytest.raises(ChybaHry):
+        mistnost.uplatnit_navrat(klic, CAS + mistnosti.PLATNOST_NAVRATU)
+    assert mistnost.navraty == {}
+
+
+def test_v_datech_je_jen_hash_klice():
+    mistnost, _ = rozehrana("A", "B")
+    klic = mistnost.vydat_navrat(0, 1, CAS)
+
+    data = mistnost.do_slovniku()
+    assert klic not in repr(data)
+    assert data["navraty"] == {"1": {"hash": mistnosti.hash_klice(klic),
+                                     "plati_do": CAS
+                                     + mistnosti.PLATNOST_NAVRATU}}
+    nactena = Mistnost.ze_slovniku(data)
+    assert nactena.uplatnit_navrat(klic, CAS + 1)[0] == 1
+
+
+def test_pripojenemu_ani_v_lobby_se_navrat_nevyda():
+    mistnost, tokeny = mistnost_s_hraci("A", "B")
+    odmitne(mistnost, lambda: mistnost.vydat_navrat(0, 1, CAS),
+            "Návratový odkaz jde vydat až v rozehrané hře.")
+    mistnost.start(0)
+    mistnost.spojeni[tokeny[1]] = {object()}
+    odmitne(mistnost, lambda: mistnost.vydat_navrat(0, 1, CAS),
+            "B je připojený(á), odkaz nepotřebuje.")
+    odmitne(mistnost, lambda: mistnost.vydat_navrat(1, 0, CAS),
+            "Návratový odkaz může vydat jen zakladatel.")
+
+
 @pytest.mark.parametrize("stari, neaktivni", [
     (0, False),
     (MAX_STARI_MISTNOSTI, False),
