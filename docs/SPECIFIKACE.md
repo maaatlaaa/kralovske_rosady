@@ -86,9 +86,9 @@ Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 
 | D1 | Založení a pozvání | funguje (pole s odkazem na `http://` hotové, KR-020) |
 | D2 | Partie do konce a Sál slávy | funguje; místní čas v Sálu slávy zatím hlídá jen test, v sestaveném obrazu neověřen [KR-025] |
 | D3 | Výpadek a restart | funguje |
-| D4 | Návrat z jiného zařízení | akce hotové (KR-008), E2E test chybí [KR-029] |
-| D5 | Zakladatel odebere hráče a ukončí hru | akce hotové (KR-018), E2E test chybí [KR-029] |
-| D6 | Předání a převzetí role zakladatele | akce hotové (KR-019), E2E test chybí [KR-029] |
+| D4 | Návrat z jiného zařízení | funguje, hlídá E2E test (KR-008, KR-029) |
+| D5 | Zakladatel odebere hráče a ukončí hru | funguje, hlídá E2E test (KR-018, KR-029) |
+| D6 | Předání a převzetí role zakladatele | funguje, hlídá E2E test (KR-019, KR-029); převzetí jen E2E |
 
 1. **D1 Založení a pozvání** (zakladatel a 1–3 hráči, každý na svém zařízení).
    - Zakladatel na PC zadá jméno a klikne **Založit novou hru**, pak *Zkopírovat odkaz pro ostatní*.
