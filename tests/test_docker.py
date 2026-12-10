@@ -147,7 +147,8 @@ def soubory_potrebne_v_obrazu():
              for info in KATEGORIE.values()]
     podklady = [f"zdroje/obrazky/karty_podklady/{nazev}.png"
                 for nazev in ilustrace + znaky]
-    return ["requirements.txt", "rosady/obrazky.py", "web/index.html", *podklady]
+    return ["requirements.txt", "rosady/obrazky.py", "web/index.html",
+            "scripts/smoke_partie.py", *podklady]
 
 
 def test_dockerignore_nevyradi_nic_potrebneho():

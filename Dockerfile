@@ -19,6 +19,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY rosady rosady
 COPY web web
+# smoke test proti běžícímu kontejneru (docs/wiki/testovani.md)
+COPY scripts scripts
 COPY zdroje zdroje
 # zmensene obrazky karet pro web se pripravi uz pri sestaveni
 RUN python -m rosady.obrazky /app/obrazky
