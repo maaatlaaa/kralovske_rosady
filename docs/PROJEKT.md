@@ -42,7 +42,7 @@ Nejbližší milník rozepisuje [SPECIFIKACE.md](SPECIFIKACE.md), kroky jsou úk
 
 | Milník | Obsah | Stav | Orientačně kdy |
 |---|---|---|---|
-| M1 | Rodinná partie: pozadí s motivem obálky pryč, bezpečnost a odolnost (logy, limity, návratový odkaz, správa hry zakladatelem), trvalá instance z `main`, 2–3 partie. Demo: scénáře D1–D6 v [SPECIFIKACE.md](SPECIFIKACE.md) §2a | stavba | neurčeno |
+| M1 | Rodinná partie: pozadí s motivem obálky pryč, bezpečnost a odolnost (logy, limity, návratový odkaz, správa hry zakladatelem), trvalá instance z `main`, 2–3 partie. Demo: scénáře D1–D6 v [SPECIFIKACE.md](SPECIFIKACE.md) §2a | čeká na test (od 2026-12-10, náhled 8204) | neurčeno |
 | M2 | Nová grafika s doloženou licencí (ilustrace karet, generuje Matouš na Macu) | čeká na M1 | neurčeno |
 | M3 | Úpravy podle zkušeností z partií | později | po M1 |
 | později | mobil (KR-009, KR-010), AI protihráč | odloženo | samostatné rozhodnutí |

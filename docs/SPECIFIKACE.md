@@ -79,13 +79,13 @@ Demo milníku (stav v Roadmapě v [PROJEKT.md](PROJEKT.md)). Matouš ho proklik�
 
 Každý scénář je zároveň E2E test serveru a WebSocketu: `tests/test_demo.py`, jeden test na scénář (`test_scenar_d1` …), běží v `run-tests` (pytest, `TestClient`). Playwright se nepoužívá, web pokrývá ruční checklist ([wiki/testovani.md](wiki/testovani.md)).
 
-Stav ověřený 2026-11-29 na náhledu ze `staging` `2223ab3`: celé partie pro 2, 3 a 4 hráče přes WebSocket, partie 2 hráčů v prohlížeči a restart kontejneru uprostřed partie prošly.
+Stav ověřený 2026-12-10 (KR-030): D1–D6 prošly v `tests/test_demo.py` (435 testů na `staging` `1c68df9`). Náhled 8204 obnovený z `1c68df9` běží a `scripts/smoke_partie.py` v něm dohrál partie pro 2, 3 i 4 hráče; v logu kontejneru není `token=`, soubory v `/data` patří UID 1000 a datum v Sálu slávy je místní čas.
 
 | | Scénář | Dnes |
 |---|---|---|
 | D1 | Založení a pozvání | funguje (pole s odkazem na `http://` hotové, KR-020) |
-| D2 | Partie do konce a Sál slávy | funguje; místní čas v Sálu slávy zatím hlídá jen test, v sestaveném obrazu neověřen [KR-025] |
-| D3 | Výpadek a restart | funguje |
+| D2 | Partie do konce a Sál slávy | funguje; místní čas v Sálu slávy ověřen i v sestaveném obrazu náhledu (2026-12-10) |
+| D3 | Výpadek a restart | funguje, hlídá E2E test |
 | D4 | Návrat z jiného zařízení | funguje, hlídá E2E test (KR-008, KR-029) |
 | D5 | Zakladatel odebere hráče a ukončí hru | funguje, hlídá E2E test (KR-018, KR-029) |
 | D6 | Předání a převzetí role zakladatele | funguje, hlídá E2E test (KR-019, KR-029); převzetí jen E2E |
