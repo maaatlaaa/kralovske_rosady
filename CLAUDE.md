@@ -22,7 +22,8 @@ Obecná pravidla platí pro všechny projekty: `/srv/projects/self_hosting/docs/
 | `rosady/server.py` | FastAPI: místnosti, REST API, WebSocket, ukládání do `data/` |
 | `rosady/obrazky.py` | zmenšení ilustrací a symbolů na WebP |
 | `web/` | rozhraní (`index.html`, `app.js`, `style.css`, písma OFL) |
-| `tests/` | `test_engine.py`, `test_nejednoznacna_pravidla.py`, `test_server.py`, `test_web.py` |
+| `tests/` | testy pytest, přehled souborů v [docs/wiki/testovani.md](docs/wiki/testovani.md); E2E dema D1–D6 v `test_demo.py` |
+| `scripts/smoke_partie.py` | smoke test běžícího serveru (jedna partie přes WebSocket), je i v Docker obrazu |
 | `zdroje/` | podklady obrázků, prompty ilustrací, font Canterbury (starý generátor) |
 | `generovani_ilustraci.py`, `ilustrace_navrhy/` | lokální generování nových ilustrací (Mac, Ollama) |
 | `generovani_karet.py`, `puvodni_pygame/` | stará verze, web je nepoužívá; neměnit |
